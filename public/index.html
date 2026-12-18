@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<meta name="description" content="Nevercry Studio — build a custom Discord Rich Presence without server or channel verification.">
+<title>Nevercry Studio — Custom Discord RPC</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<div id="ds-loader" role="status" aria-live="polite" aria-label="Loading Nevercry Studio">
+  <div class="ds-loader-content">
+    <div class="ds-loader-logo"><img src="/favicon.svg" alt="Nevercry Studio logo"></div>
+    <div class="ds-loader-name">NEVERCRY STUDIO</div>
+    <div class="ds-loader-caption">PRESENCE STUDIO</div>
+    <div class="ds-loader-bar"><span></span></div>
+    <div class="ds-loader-status">Preparing your experience<span class="ds-loader-dots"></span></div>
+  </div>
+</div>
+
+<div id="homepage">
+
+<nav>
+<a class="brand" href="/"><span class="logo"><img src="/favicon.svg" alt="Nevercry Studio"></span> NEVERCRY STUDIO</a>
+<div class="navlinks" id="navlinks">
+<a href="#games">Games</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#community">Community</a>
+</div>
+<div class="nav-actions">
+<a class="login-link" id="loginButton" href="/login">Login with Discord</a>
+<button class="menu" aria-label="Toggle navigation" onclick="document.getElementById('navlinks').classList.toggle('open')">☰</button>
+</div>
+</nav>
+
+<main>
+<div class="hero">
+<div>
+<div class="eyebrow"><span class="dot"></span> THE NEXT LEVEL OF DISCORD PRESENCE</div>
+<h1>Your presence.<br><span class="gradient">Your identity.</span></h1>
+<p class="hero-copy">Build a Discord Rich Presence that actually feels like you. Customize your activity, showcase your world, and make every detail count — no server or channel verification required.</p>
+<div class="actions">
+<a class="primary" id="heroLogin" href="/login">Login with Discord ↗</a>
+</div>
+<div class="trust"><span class="trust-line"></span> BUILT FOR CREATORS. MADE FOR YOUR IDENTITY.</div>
+</div>
+<div class="visual">
+<div class="orb"></div><div class="ring"></div>
+<div class="floating one">✦ <b>Custom presence</b></div>
+<div class="floating two">● <b>Live activity preview</b></div>
+<div class="discord">
+<div class="card-top"><span class="card-label">DISCORD ACTIVITY PREVIEW</span><span class="live">PREVIEW</span></div>
+<div class="game">
+<div class="game-icon"><img src="/favicon.svg" alt="Nevercry Studio"></div>
+<div><h3>Nevercry Studio</h3><p>Custom Rich Presence</p><p style="margin-top:7px;color:#b38aff">✦ Playing something awesome</p></div>
+</div>
+<div class="divider"></div>
+<div class="activity-title">ACTIVITY DETAILS</div>
+<div class="activity-row"><span>State</span><span>Building my presence</span></div>
+<div class="activity-row"><span>Details</span><span>Made with Nevercry Studio</span></div>
+<div class="activity-row"><span>Status</span><span style="color:#78dda0">● Preview</span></div>
+<div class="progress"><i></i></div>
+</div>
+</div>
+</div>
+
+<section class="games-showcase" id="games">
+  <div class="games-heading reveal">
+    <div class="kicker">YOUR WORLD, YOUR STATUS</div>
+    <h2>Show what you're <span class="gradient">playing.</span></h2>
+    <p>From massive open worlds to competitive arenas — give every game its own identity.</p>
+  </div>
+  <div class="games-marquee" aria-label="Supported game examples">
+    <div class="games-track">
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Minecraft_Logo-en.svg" alt="Minecraft logo" loading="lazy"></span><span class="game-meta"><b>Minecraft</b><small>SANDBOX · SURVIVAL</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Valorant_logo.svg" alt="VALORANT logo" loading="lazy"></span><span class="game-meta"><b>VALORANT</b><small>TACTICAL · FPS</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/FortniteLogo.svg" alt="Fortnite logo" loading="lazy"></span><span class="game-meta"><b>FORTNITE</b><small>BATTLE ROYALE</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Cyberpunk_2077_logo.svg" alt="Cyberpunk 2077 logo" loading="lazy"></span><span class="game-meta"><b>Cyberpunk 2077</b><small>ROLE PLAYING</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Roblox_Logo.svg" alt="Roblox logo" loading="lazy"></span><span class="game-meta"><b>ROBLOX</b><small>CREATE · PLAY</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Apex_Legends_logo.svg" alt="Apex Legends logo" loading="lazy"></span><span class="game-meta"><b>APEX LEGENDS</b><small>HERO SHOOTER</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Counter-Strike_2_logo.svg" alt="Counter-Strike 2 logo" loading="lazy"></span><span class="game-meta"><b>COUNTER-STRIKE 2</b><small>COMPETITIVE FPS</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Minecraft_Logo-en.svg" alt="Minecraft logo" loading="lazy"></span><span class="game-meta"><b>Minecraft</b><small>SANDBOX · SURVIVAL</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Valorant_logo.svg" alt="VALORANT logo" loading="lazy"></span><span class="game-meta"><b>VALORANT</b><small>TACTICAL · FPS</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/FortniteLogo.svg" alt="Fortnite logo" loading="lazy"></span><span class="game-meta"><b>FORTNITE</b><small>BATTLE ROYALE</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Cyberpunk_2077_logo.svg" alt="Cyberpunk 2077 logo" loading="lazy"></span><span class="game-meta"><b>Cyberpunk 2077</b><small>ROLE PLAYING</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Roblox_Logo.svg" alt="Roblox logo" loading="lazy"></span><span class="game-meta"><b>ROBLOX</b><small>CREATE · PLAY</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Apex_Legends_logo.svg" alt="Apex Legends logo" loading="lazy"></span><span class="game-meta"><b>APEX LEGENDS</b><small>HERO SHOOTER</small></span><i>↗</i></article>
+      <article class="game-tile"><span class="game-logo-wrap"><img class="game-logo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Counter-Strike_2_logo.svg" alt="Counter-Strike 2 logo" loading="lazy"></span><span class="game-meta"><b>COUNTER-STRIKE 2</b><small>COMPETITIVE FPS</small></span><i>↗</i></article>
+    </div>
+  </div>
+  <div class="games-foot"><span class="live-dot"></span> YOUR FAVOURITES, ALWAYS IN MOTION <span class="games-foot-line"></span><a href="/login">Build your presence ↗</a></div>
+</section>
+
+<section id="features">
+<div class="section-head reveal"><div class="kicker">POWERFUL FEATURES</div><h2>Everything in <span class="gradient">one studio.</span></h2><p>All the tools you need to create, customize and run a presence that is unmistakably yours.</p></div>
+<div class="features">
+<div class="feature reveal"><div class="feature-icon">✦</div><h3>Rich Presence Studio</h3><p>Customize activity details, state, images, buttons, party size and timestamps.</p></div>
+<div class="feature reveal"><div class="feature-icon">◈</div><h3>Live Preview</h3><p>See how your Discord activity looks while you build your setup.</p></div>
+<div class="feature reveal"><div class="feature-icon">⌘</div><h3>Automation</h3><p>Rotate presets or let your presence switch off automatically on a schedule.</p></div>
+<div class="feature reveal"><div class="feature-icon">◎</div><h3>Multiple Profiles</h3><p>Keep different presence configurations ready for different moments.</p></div>
+<div class="feature reveal"><div class="feature-icon">⌁</div><h3>Account Controls</h3><p>Export, import, reset or wipe your saved settings at any time.</p></div>
+<div class="feature reveal"><div class="feature-icon">⚙</div><h3>Open Access</h3><p>Login with Discord and start building. No server or channel verification gate.</p></div>
+</div>
+</section>
+
+<section id="how">
+<div class="section-head reveal"><div class="kicker">GET STARTED</div><h2>Three steps. <span class="gradient">One identity.</span></h2><p>Your presence should be yours. Getting started takes less than a minute.</p></div>
+<div class="steps">
+<div class="step reveal"><div class="step-num">01</div><h3>Login with Discord</h3><p>Connect your account through Discord's secure OAuth authorization flow.</p></div>
+<div class="step reveal"><div class="step-num">02</div><h3>Make it yours</h3><p>Open the studio and customize your activity, images, text and details.</p></div>
+<div class="step reveal"><div class="step-num">03</div><h3>Bring it to life</h3><p>Press Save &amp; Push and your activity appears on Discord, even when this page is closed.</p></div>
+</div>
+</section>
+
+<div class="cta reveal" id="studio">
+<div class="kicker">YOUR PRESENCE STARTS HERE</div>
+<h2>Make your Discord <span class="gradient">stand out.</span></h2>
+<p>Login, create your RPC, and manage your presence from one workspace.</p>
+<div class="cta-actions">
+<a href="/login" class="primary" id="ctaLogin">Login with Discord ↗</a>
+</div>
+</div>
+</main>
+
+<span id="community"></span>
+<footer id="devspace-footer">
+<div class="ds-footer-inner">
+<div><div class="ds-brand">NEVERCRY <span>STUDIO</span></div><div class="ds-tagline">A better way to customize your Discord Rich Presence. Built for creators and communities.</div></div>
+<div><div style="font-size:12px;color:#a99bbd;letter-spacing:2px;margin-bottom:15px">CONNECT WITH US</div><div class="ds-links" id="devspace-social-links"></div></div>
+</div>
+<div class="ds-bottom"><span>© <span id="ds-year"></span> Nevercry Studio. All rights reserved.</span><span>Developed by <strong>Nevercry</strong> ✦</span></div>
+</footer>
+
+</div>
+
+<div id="app" class="shell hidden">
+<aside class="side"><div class="brand"><div class="brandmark">N</div><div><b>NEVERCRY STUDIO</b><small>CONTROL CENTER</small></div></div><div class="navlabel">WORKSPACE</div><nav class="nav" id="sidenav">
+<button class="active" data-page="live"><span class="ico">◉</span> Live Overview</button><button data-page="studio"><span class="ico">✳</span> Presence Studio</button><button data-page="automate"><span class="ico">⟳</span> Automations</button></nav><div class="sidebottom"><div class="navlabel">ACCOUNT</div><div style="padding:14px 8px 0;color:#555d6c;font-size:10px">NEVERCRY STUDIO · OPEN ACCESS</div></div></aside>
+<main class="main"><header class="top"><div><div class="eyebrow" id="crumb">CONTROL CENTER / LIVE</div><h1 id="pageTitle">Live Overview</h1></div><div class="topright"><span class="pill"><i class="statusdot" id="headDot"></i><span id="headStatus">Disconnected</span></span><button class="btn small" id="refresh">↻ Refresh</button><div class="account-wrap"><button class="userchip" id="userMenuToggle" type="button" aria-expanded="false" aria-controls="accountMenu"><img id="sideAvatar" class="avatar" src="" alt=""><span style="min-width:0;flex:1"><strong id="sideName">Discord user</strong><small>Connected account</small></span><span aria-hidden="true">⌃</span></button><div class="account-menu" id="accountMenu" role="menu"><div class="menu-label">ACCOUNT</div><button type="button" id="menuRefresh">↻ Refresh account</button><button type="button" id="menuStudio">✳ Open Presence Studio</button><button type="button" id="menuAutomation">⟳ Open Automations</button><div class="menu-sep"></div><div class="menu-label">ACTIVITY &amp; DATA</div><button type="button" id="stopAll">■ Stop all activity</button><button type="button" id="exportCfg">⇩ Export settings</button><label for="importCfg">⇧ Import settings<input id="importCfg" type="file" accept="application/json" hidden></label><button type="button" class="danger" id="wipeData">⌫ Delete dashboard data</button><div class="menu-sep"></div><a href="/logout">↗ Log out</a><a id="menuSupport" href="#" target="_blank" rel="noopener">? Support</a></div></div></div></header>
+<section class="page active" id="page-live">
+<div class="grid stats"><div class="card"><div class="statlabel">PRESENCE STATUS</div><div class="statnum" id="statStatus">Offline</div><div class="statfoot">Your current RPC state</div></div><div class="card"><div class="statlabel">ACTIVE ACTIVITY</div><div class="statnum" id="statGame" style="font-size:20px">Nothing yet</div><div class="statfoot">Selected game / activity</div></div><div class="card"><div class="statlabel">CONNECTION MODE</div><div class="statnum" id="statTransport" style="font-size:17px">—</div><div class="statfoot">Discord connection transport</div></div><div class="card"><div class="statlabel">SAVED PRESETS</div><div class="statnum" id="statCards">0</div><div class="statfoot">Your quick-switch cards</div></div></div>
+<div class="grid layout2"><div class="card" id="livePreviewCard"><div class="sectionhead"><div><h2>Your activity</h2><p>Approximation of your Discord activity card</p></div><div class="row" style="align-items:center;gap:10px"><span class="pill"><i class="statusdot" id="previewDot"></i><span id="previewState">Offline</span></span><button class="switch" id="presenceToggle" type="button" aria-label="Toggle live RPC" aria-pressed="false"></button></div></div><div class="preview-empty" id="livePreviewEmpty"><b>No activity configured</b>Create a custom activity or optionally select a game in Presence Studio.</div><div class="preview" id="livePreview"><div class="previewtop"><div class="discordicon">◈</div><div><div class="previewname" id="pvUser">Discord User</div><div class="previewtag" id="pvType">Custom activity</div></div></div><div class="previewbody"><img class="gameart" id="pvArt" src="" alt=""><div><strong id="pvGame">No activity selected</strong><p id="pvDetails">Your activity details will appear here.</p><div class="previewbuttons" id="pvButtons"></div></div></div></div><div class="row" style="margin-top:14px"><button class="btn primary" id="goStudio">✳ Open Studio</button><button class="btn" id="pushNow">↑ Push update</button><button class="btn danger" id="stopNow">Stop RPC</button></div><div class="presence-hint" id="presenceMessage">Checking whether an RPC is active on your account…</div></div>
+<div class="card"><div class="sectionhead"><div><h2>Connection health</h2><p>Session and account status</p></div><span class="pill">LIVE</span></div><div class="toggle"><div><b style="font-size:11px">Discord account</b><div class="tiny muted" id="accountState">Checking account…</div></div><span class="statusdot on"></span></div><div class="toggle"><div><b style="font-size:11px">Presence engine</b><div class="tiny muted" id="engineState">Waiting for status</div></div><span class="statusdot" id="engineDot"></span></div><div class="toggle"><div><b style="font-size:11px">Access</b><div class="tiny muted" id="accessState">Open — no verification required</div></div><span class="statusdot on"></span></div><div style="margin-top:17px"></div></div></div>
+</section>
+<section class="page" id="page-studio">
+<div class="grid layout2"><div class="card"><div class="sectionhead"><div><h2>Build your activity</h2><p>Create a custom rich presence — selecting a game is optional</p></div><span class="pill">EDITOR</span></div>
+<div class="field full"><label>OPTIONAL: SELECT A GAME (OR SKIP FOR CUSTOM RPC)</label><input id="gameSearch" placeholder="Search a game… e.g. Minecraft, Valorant"><div id="gameResults" class="game-results"></div><div class="tiny muted" id="selectedGame" style="margin-top:6px">No game selected — custom activity will be used.</div><button class="btn small" id="refreshArt" type="button" style="margin-top:8px">Refresh game image</button></div>
+<div class="field" style="margin-top:16px"><label>ACTIVITY TYPE</label><select id="activity"><option value="0">Playing</option><option value="1">Streaming</option><option value="2">Listening to</option><option value="3">Watching</option><option value="5">Competing in</option></select></div>
+<div class="editor-sections">
+<details class="editor-section"><summary><span><b>Details</b><small>Platform, activity name and status text</small></span><i>＋</i></summary><div class="fieldgrid"><div class="field"><label>PLATFORM / DEVICE</label><select id="device"><option>Desktop</option><option>PlayStation 5</option><option>PlayStation 4</option><option>Xbox</option><option>Meta Quest</option><option>VR</option><option>Android</option><option>iOS</option><option>Samsung</option></select></div><div class="field"><label>CUSTOM ACTIVITY NAME</label><input id="name" placeholder="e.g. Development session"></div><div class="field"><label>DETAILS</label><input id="details" placeholder="What are you doing?"></div><div class="field"><label>STATE</label><input id="state" placeholder="Additional status"></div><div class="field full"><label>STREAM URL (REQUIRED FOR STREAMING)</label><input id="link" type="url" placeholder="https://twitch.tv/yourchannel"></div></div></details>
+<details class="editor-section"><summary><span><b>Images</b><small>Large and small image URLs</small></span><i>＋</i></summary><div class="fieldgrid"><div class="field"><label>LARGE IMAGE URL</label><input id="large" placeholder="https://…"></div><div class="field"><label>SMALL IMAGE URL</label><input id="small" placeholder="https://…"></div></div></details>
+<details class="editor-section"><summary><span><b>Party</b><small>Current and maximum party size</small></span><i>＋</i></summary><div class="fieldgrid"><div class="field"><label>PARTY CURRENT</label><input id="pcur" type="number" min="0" placeholder="0"></div><div class="field"><label>PARTY MAX</label><input id="pmax" type="number" min="0" placeholder="0"></div></div></details>
+<details class="editor-section"><summary><span><b>Buttons</b><small>Up to two clickable activity buttons</small></span><i>＋</i></summary><div class="fieldgrid"><div class="field"><label>BUTTON 1 LABEL</label><input id="b1l" placeholder="Join server"></div><div class="field"><label>BUTTON 1 URL</label><input id="b1u" placeholder="https://…"></div><div class="field"><label>BUTTON 2 LABEL</label><input id="b2l" placeholder="Website"></div><div class="field"><label>BUTTON 2 URL</label><input id="b2u" placeholder="https://…"></div></div></details>
+<details class="editor-section"><summary><span><b>Timestamp</b><small>Elapsed timer or video-style start + end countdown</small></span><i>＋</i></summary><div class="fieldgrid"><div class="field full"><label>TIMESTAMP MODE</label><select id="timing"><option value="elapsed">Elapsed time — how long it has been running</option><option value="range">Start + end — show remaining time</option><option value="none">No timer</option></select></div><div class="field"><label>STARTED (MINUTES AGO)</label><input id="tsAgo" type="number" min="0" max="10080" value="0" placeholder="0"></div><div class="field"><label>TOTAL DURATION (MINUTES)</label><input id="tsLen" type="number" min="0" max="10080" value="0" placeholder="e.g. 120"></div><div class="tiny muted field full">For a video-style countdown, choose Watching or Listening, set the duration, and set how many minutes ago it started. Example: 10 started ago + 90 total duration = 80 minutes remaining.</div></div></details>
+</div>
+<div class="row" style="margin-top:18px"><button class="btn primary" id="savePush">↑ Save &amp; Push RPC</button><button class="btn" id="saveOnly">Save settings</button><button class="btn" id="clearForm">Reset editor</button></div>
+</div><div class="grid"><div class="card"><div class="sectionhead"><div><h2>Live card preview</h2><p>Updates as you edit</p></div></div><div class="preview-empty" id="studioPreviewEmpty"><b>Build your custom activity</b>Enter an activity name, details or image below. Selecting a game is optional.</div><div class="preview" id="studioPreview"><div class="previewtop"><div class="discordicon">◈</div><div><div class="previewname" id="edUser">Discord User</div><div class="previewtag" id="edType">Custom activity</div></div></div><div class="previewbody"><img class="gameart" id="edArt" src="" alt=""><div><strong id="edGame">Your activity</strong><p id="edDetails">Details appear here</p><div class="previewbuttons" id="edButtons"></div></div></div></div></div><div class="card"><h2 style="font-size:14px;margin:0 0 12px">Quick tips</h2><p class="tiny muted" style="line-height:1.8;margin:0">• Pick a game to get its name and official icon. The same image is reused every time; use “Refresh game image” if it looks wrong.<br>• Your own image URLs must be public (https).<br>• Buttons may not appear on your own profile; ask a friend to check your Discord profile.<br>• Party shows as “(2 of 6)” on your card. Your RPC keeps running even when this page is closed.<br>• No server or channel verification is required — your Discord login is enough.</p></div></div></div>
+</section>
+<section class="page" id="page-automate"><div class="grid layout2"><div class="card"><div class="sectionhead"><div><h2>Automation controls</h2><p>Let your presence rotate or switch off on a schedule</p></div></div><div class="toggle"><div><b style="font-size:12px">Enable activity rotation</b><div class="tiny muted">Cycle through your saved presence cards</div></div><button class="switch" id="rotSwitch" aria-label="Toggle rotation"></button></div><div class="field" style="margin-top:15px"><label>ROTATION INTERVAL (SECONDS)</label><input id="rotSec" type="number" min="30" max="3600" value="60"></div><div class="field" style="margin-top:15px"><label>SLEEP TIMER (HOURS, 0 = OFF)</label><input id="sleepHours" type="number" min="0" max="168" value="0"></div><div class="row" style="margin-top:18px"><button class="btn primary" id="saveAuto">Save automation</button></div></div><div class="card"><div class="sectionhead"><div><h2>Presence presets</h2><p>Save the current editor as a quick-switch card</p></div><button class="btn small" id="addPreset">＋ Save current</button></div><div id="presetList" class="savedlist"><div class="empty">No presets saved yet.</div></div></div></div><div class="tiny muted" style="margin-top:16px">Account, activity and data controls are available from your profile menu in the top-right corner.</div></section>
+<footer style="padding:28px 2px;color:#5f6675;font-size:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span>NEVERCRY STUDIO · DEVELOPED BY <b style="color:#aeb4c3">NEVERCRY</b></span><span id="footerLinks"></span></footer>
+</main>
+<nav class="mobilebar" id="mobilenav"><button class="active" data-page="live"><span>◉</span>Live</button><button data-page="studio"><span>✳</span>Studio</button><button data-page="automate"><span>⟳</span>Automate</button></nav>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/site-links.js"></script>
+<script src="/loader.js"></script>
+<script src="/app.js"></script>
+<script src="/app2.js"></script>
+</body>
+</html>

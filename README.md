@@ -1,0 +1,133 @@
+# Nevercry Studio
+
+Custom Discord Rich Presence studio: login with Discord, build an activity, and keep it live even when the tab is closed. No server or channel verification gate.
+
+Zero dependencies. Node.js >= 22 (uses native `fetch` and `WebSocket`).
+
+## Run
+
+```sh
+cd nevercry-studio
+cp .env.example .env   # fill in your Discord credentials
+npm start             # http://localhost:3000
+npm test              # unit tests for config/presence building
+```
+
+## Discord Developer Portal setup
+
+1. Create an application at <https://discord.com/developers/applications>.
+2. Enable the **Discord Social SDK** for the app: in the app's left sidebar open **Discord Social SDK → Getting Started**, fill the short form, and **Submit**. This unlocks the `sdk.social_layer_presence` scope. Without it, login fails with `?error=invalid_scope`.
+3. **OAuth2**:
+   - Add redirect URI: `http://localhost:3000/auth/callback` (or `${PUBLIC_URL}/auth/callback` in production).
+   - Copy the Client ID and Client Secret into `.env`.
+   - The app requests scopes `identify` and `sdk.social_layer_presence`.
+4. Copy the application **ID** into `DISCORD_CLIENT_ID` as well; it is used as the RPC `application_id`.
+5. Under **Rich Presence / Art Assets** you may upload assets, but this project prefers external image URLs, which are registered automatically via the `external-assets` API.
+
+Optional: `DISCORD_SCOPES` overrides the requested scopes (e.g. `openid sdk.social_layer_presence`, which is the Social SDK's documented default presence scope set).
+
+## Architecture
+
+- **Web (Vercel serverless)** — `api/index.js` + `public/`. Serves the site, login, and API. Stateless: sessions, OAuth states, user configs and tokens live in Upstash Redis (REST).
+- **Worker (always-on process)** — `worker.js`. Runs 24/7 and holds the Discord Gateway WebSocket for each user with presence enabled; handles pushes, preset rotation, the sleep timer and automatic reconnects. It polls Redis for changes, updates each user's presence/status, and stops sessions for deleted users.
+- **Local / single-host mode** — `server.js` serves the web app and embeds the worker on the local JSON store (`data/db.json`).
+
+Because Vercel functions cannot hold a WebSocket open for 24/7, the worker must run on a host that keeps a Node process alive (Termux/Android, VPS, Fly, etc.). It can be anywhere as long as it can reach the same Redis and `gateway.discord.gg`.
+
+## Deploy: Vercel frontend + Pterodactyl/Termux backend (tanpa Upstash)
+
+Cocok kalau panel Pterodactyl tidak punya custom domain/HTTPS: Vercel memberi URL HTTPS gratis dan hanya mem-proxy route dinamis ke backend Node.js yang jalan di panel (yang menyimpan `data/db.json` dan worker di proses yang sama). Tidak perlu Upstash.
+
+1. **Panel Pterodactyl** — ganti egg ke **Node.js** (nest Programming languages → pilih egg Node.js, bukan Python; image Node ≥22). Upload folder proyek (tanpa `data/` lama kalau mau fresh). Pastikan startup menjalankan `npm start` atau `node server.js` (di egg Node.js biasanya variable `JS_FILE`/main file → isi `server.js`). Buat `.env` di folder server:
+   ```env
+   DISCORD_CLIENT_ID=...
+   DISCORD_CLIENT_SECRET=...
+   PUBLIC_URL=https://<project>.vercel.app
+   HOST=0.0.0.0
+   # PORT / SERVER_PORT ikut allocation panel (contoh 2069)
+   PROXY_SECRET=<string-random-panjang>
+   ```
+   Start server; cek console muncul `Nevercry Studio listening on port ... (file store, embedded worker)`.
+2. **Vercel** — deploy folder ini. Di Project → Settings → Environment Variables isi hanya:
+   - `BACKEND_URL` = `http://eu-es-01.decibelnodes.xyz:2069` (alamat allocation panel, tanpa slash di akhir)
+   - `PROXY_SECRET` = sama dengan di `.env` panel
+   Tidak perlu Upstash atau Discord creds di Vercel untuk mode ini.
+3. **Discord Developer Portal** → OAuth2 → Redirects tambahkan `https://<project>.vercel.app/auth/callback`.
+4. Buka URL Vercel → login → dashboard → Save & Push RPC. Vercel menyajikan file statis dari `public/` dan mem-proxy `/login`, `/auth/*`, `/logout`, `/site-links.js`, `/api/*` ke backend panel.
+
+Catatan: hop Vercel → panel memakai HTTP polos (alamat allocation panel), jadi cookie sesi lewat HTTP di jaringan tersebut — `PROXY_SECRET` mencegah akses langsung ke API panel, tapi bukan enkripsi. Untuk keamanan penuh pakai mode Upstash + HTTPS atau pasang Cloudflare Tunnel di panel.
+
+## Deploy: Vercel + Worker (24/7) + Upstash Redis
+
+1. Create an **Upstash Redis** database (free tier works; console.upstash.com or Vercel Marketplace). Copy the REST URL and REST token.
+2. Deploy this folder to Vercel (import the repo, or `npx vercel`). In **Project → Settings → Environment Variables** add:
+   - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
+   - `PUBLIC_URL` = `https://<your-project>.vercel.app`
+   - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
+   - optional `DISCORD_SCOPES`, `LINK_*`
+3. In the Discord Developer Portal → OAuth2 → Redirects add `https://<your-project>.vercel.app/auth/callback`.
+4. Run the worker on an always-on machine (e.g. Termux). Put the same Discord creds, `PUBLIC_URL`, and the two Upstash vars in `.env`, then:
+   ```sh
+   npm run worker
+   ```
+   On Termux keep it alive across screen-off / reboots:
+   ```sh
+   termux-wake-lock
+   # foreground test: npm run worker
+   # autostart via termux-services: create ~/.termux/service/nevercry/run containing
+   #   #!/data/data/com.termux/files/usr/bin/sh
+   #   cd ~/nevercry-studio && exec node worker.js
+   # then: sv-enable nevercry
+   ```
+5. Open the Vercel URL, log in, then **Save & Push RPC**. The web request writes `reqId` to Redis and waits for the worker's ack (up to ~10s). If the worker is offline or slow, the UI reports "queued" and the worker pushes on its next poll; if Discord rejects the push, the API returns the error and turns presence off.
+
+Notes:
+- `worker.js` defaults to polling every 8s so a free Upstash database stays within its monthly command quota for 24/7 operation. Set `WORKER_POLL_MS=2000` if you have a paid/self-hosted Redis and want faster confirmations; the worker also switches to 1.5s polling for 15s after each handled request.
+- `vercel.json` rewrites API/OAuth routes and falls back to `api/index.js` (which also serves `public/` if the CDN doesn't).
+- Do not run `npm run worker` against the local JSON FileStore while `npm start` is also running — the FileStore is single-process. In local mode just use `npm start` (embedded worker). Standalone `npm run worker` is meant for Redis mode.
+
+## Deploy: single host (alternative)
+
+Any host that keeps a long-running Node process (VPS, Fly.io, Railway, Render, home server) can run everything in one process:
+
+1. Set `PUBLIC_URL` to the public https URL and add `${PUBLIC_URL}/auth/callback` as redirect URI in the Discord portal.
+2. Run `npm start` (web + embedded worker on `data/db.json`) behind a reverse proxy or the platform's TLS.
+3. Keep `DATA_DIR` on a persistent volume.
+
+With Redis configured, `server.js` does not embed the worker unless `EMBED_WORKER=1`; in that case run `npm run worker` alongside it.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DISCORD_CLIENT_ID` | yes | OAuth client ID / RPC application ID |
+| `DISCORD_CLIENT_SECRET` | yes | OAuth client secret |
+| `DISCORD_SCOPES` | no | OAuth scopes (default `identify sdk.social_layer_presence`) |
+| `PUBLIC_URL` | production | Public base URL, e.g. `https://rpc.example.com`; used to build the redirect URI and cookies |
+| `UPSTASH_REDIS_REST_URL` | Vercel + worker | Upstash Redis REST URL (shared state) |
+| `UPSTASH_REDIS_REST_TOKEN` | Vercel + worker | Upstash Redis REST token |
+| `BACKEND_URL` | Vercel proxy mode | URL backend `server.js` (mis. `http://host:2069`); aktifkan mode proxy tanpa Upstash |
+| `PROXY_SECRET` | opsional | Shared secret header `x-proxy-secret` antara Vercel dan backend panel/Termux |
+| `REDIS_PREFIX` | no | Redis key prefix (default `nc`) |
+| `WORKER_POLL_MS` | no | Worker poll interval (default 8000 with Redis, 1500 with FileStore) |
+| `ACK_TIMEOUT_MS` | no | How long web requests wait for the worker ack (default 10500) |
+| `EMBED_WORKER` | no | `0`/`1` to disable/force the embedded worker in `server.js` |
+| `PORT` | no | HTTP port (default `3000`) |
+| `DATA_DIR` | no | Where `db.json` and the games cache live in local mode (default `./data`) |
+| `LINK_SUPPORT` / `LINK_YOUTUBE` / `LINK_GITHUB` | no | Footer / menu links |
+
+Without client credentials the site still starts, but login is disabled (redirects to `/?error=not_configured`).
+
+## How it works
+
+- **Auth**: Discord OAuth2 (`identify sdk.social_layer_presence`), HttpOnly session cookie `nc_sid`. Any Discord account gets dashboard access immediately. Sessions and OAuth states are stored server-side in the store (Redis or JSON file).
+- **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token.
+- **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets.
+- **Automation**: the worker checks preset rotation and the sleep timer on every poll.
+- **Storage**: Upstash Redis (REST) in Vercel+worker mode, or `data/db.json` locally; 7-day cache of Discord's detectable game list.
+
+## Notes
+
+- Discord must accept the presence scope for your application; if presence updates fail, the API returns the Discord error and the dashboard shows it.
+- Buttons may not appear on your own profile: check from another account.
+- The presence runs from the server, not your browser, so it stays active after you close the page.

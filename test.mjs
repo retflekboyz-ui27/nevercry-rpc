@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { DEFAULT_CFG, cleanCfg, cleanCard, buildActivity } from './lib/presence.js';
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('ok   ' + name); }
+  catch (e) { console.error('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; }
+}
+
+test('cleanCfg fills defaults', () => {
+  const c = cleanCfg({});
+  assert.equal(c.activity, 0);
+  assert.equal(c.timing, 'elapsed');
+  assert.deepEqual(c.cards, []);
+});
+
+test('cleanCfg clamps numbers and validates urls', () => {
+  const c = cleanCfg({ pcur: 500, pmax: -3, large: 'javascript:alert(1)', link: 'https://twitch.tv/x', tsAgo: 999999 });
+  assert.equal(c.pcur, 99);
+  assert.equal(c.pmax, 0);
+  assert.equal(c.large, '');
+  assert.equal(c.link, 'https://twitch.tv/x');
+  assert.equal(c.tsAgo, 10080);
+});
+
+test('cleanCfg keeps empty party fields empty', () => {
+  const c = cleanCfg({ pcur: '', pmax: '' });
+  assert.equal(c.pcur, '');
+  assert.equal(c.pmax, '');
+});
+
+test('cleanCfg rejects unknown timing', () => {
+  assert.equal(cleanCfg({ timing: 'bogus' }).timing, 'elapsed');
+  assert.equal(cleanCfg({ timing: 'range' }).timing, 'range');
+});
+
+test('cleanCfg sanitises game', () => {
+  assert.equal(cleanCfg({ game: { name: '' } }).game, null);
+  const g = cleanCfg({ game: { id: '123', name: 'Minecraft', icon: 'https://cdn.example/x.png' } }).game;
+  assert.deepEqual(g, { id: '123', name: 'Minecraft', icon: 'https://cdn.example/x.png' });
+});
+
+test('cleanCard strips presence flag', () => {
+  const card = cleanCard({ name: 'Hello', presence: true, details: 'd' });
+  assert.equal(card.name, 'Hello');
+  assert.equal(card.presence, false);
+});
+
+test('buildActivity builds a custom activity', async () => {
+  const a = await buildActivity({ ...DEFAULT_CFG, name: 'My app', details: 'Working', timing: 'elapsed', tsAgo: 5 }, { appId: '42', now: 1_000_000 });
+  assert.equal(a.name, 'My app');
+  assert.equal(a.application_id, '42');
+  assert.equal(a.details, 'Working');
+  assert.equal(a.timestamps.start, 1_000_000 - 5 * 60000);
+  assert.equal(a.timestamps.end, undefined);
+});
+
+test('buildActivity range timestamp adds end', async () => {
+  const a = await buildActivity({ ...DEFAULT_CFG, timing: 'range', tsAgo: 10, tsLen: 90 }, { appId: '42', now: 0 });
+  assert.equal(a.timestamps.start, -10 * 60000);
+  assert.equal(a.timestamps.end, -10 * 60000 + 90 * 60000);
+});
+
+test('buildActivity resolves assets through callback', async () => {
+  const seen = [];
+  const a = await buildActivity({ ...DEFAULT_CFG, large: 'https://example.com/a.png', small: 'https://example.com/b.png' }, {
+    appId: '42',
+    resolveAsset: async v => { seen.push(v); return 'mp:external/' + seen.length; }
+  });
+  assert.deepEqual(seen, ['https://example.com/a.png', 'https://example.com/b.png']);
+  assert.equal(a.assets.large_image, 'mp:external/1');
+  assert.equal(a.assets.small_image, 'mp:external/2');
+  assert.equal(a.assets.large_text, 'Nevercry Studio');
+});
+
+test('buildActivity adds buttons and party', async () => {
+  const a = await buildActivity({
+    ...DEFAULT_CFG, b1l: 'Go', b1u: 'https://example.com', b2l: 'No url', b2u: '', pcur: 2, pmax: 5
+  }, { appId: '42' });
+  assert.deepEqual(a.buttons, ['Go']);
+  assert.deepEqual(a.metadata.button_urls, ['https://example.com']);
+  assert.deepEqual(a.party, { size: [2, 5] });
+});
+
+test('buildActivity sets activity type and stream url', async () => {
+  const a = await buildActivity({ ...DEFAULT_CFG, activity: 1, link: 'https://twitch.tv/chan' }, { appId: '42' });
+  assert.equal(a.type, 1);
+  assert.equal(a.url, 'https://twitch.tv/chan');
+  const w = await buildActivity({ ...DEFAULT_CFG, activity: 3 }, { appId: '42' });
+  assert.equal(w.type, 3);
+  assert.equal(w.url, undefined);
+});
+
+test('buildActivity uses game name and icon', async () => {
+  const a = await buildActivity({ ...DEFAULT_CFG, game: { id: '1', name: 'Minecraft', icon: 'https://cdn.example/icon.png' } }, {
+    appId: '42', resolveAsset: async v => (v === 'https://cdn.example/icon.png' ? 'mp:external/icon' : null)
+  });
+  assert.equal(a.name, 'Minecraft');
+  assert.equal(a.assets.large_image, 'mp:external/icon');
+});
+
+test('buildActivity maps device to platform', async () => {
+  assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'PlayStation 5' }, { appId: '42' })).platform, 'ps5');
+  assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'Whatever' }, { appId: '42' })).platform, 'desktop');
+});
+
+console.log('\n' + passed + ' tests passed');

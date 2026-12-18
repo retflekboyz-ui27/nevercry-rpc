@@ -1,0 +1,266 @@
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+let ME = null, CFG = {}, GAME = null;
+let formInitialized = false;
+let gameSearchSeq = 0;
+let hasAuthenticatedSession = false;
+let pendingActivation = false;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+async function api(path, body, allow401 = false) {
+  const r = await fetch('/api/' + path, {
+    credentials: 'same-origin',
+    method: body ? 'POST' : 'GET',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let j;
+  try { j = await r.json(); } catch { j = { error: 'Unexpected server response' }; }
+  if (r.status === 401 && !allow401) {
+    if (!api.busy) {
+      api.busy = true;
+      try {
+        const c = await fetch('/api/me', { credentials: 'same-origin' });
+        if (c.ok) {
+          const m = await c.json();
+          if (m.user) { api.busy = false; return api(path, body, allow401); }
+        }
+      } catch (e) {}
+      api.busy = false;
+    }
+    showHome('Sesi berakhir. Silakan login kembali.');
+    throw Error('Session expired. Please log in again.');
+  }
+  if (!r.ok && !(allow401 && r.status === 401)) throw Error(j.error || ('Request failed (' + r.status + ')'));
+  return j;
+}
+
+function showHome(msg) {
+  const was = hasAuthenticatedSession;
+  ME = null;
+  hasAuthenticatedSession = false;
+  $('#app').classList.add('hidden');
+  $('#homepage').classList.remove('hidden');
+  if (msg && was) toast(msg);
+}
+
+function ago(t) {
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  return s < 60 ? s + 's ago' : s < 3600 ? Math.floor(s / 60) + 'm ago' : Math.floor(s / 3600) + 'h ago';
+}
+
+function toast(t) {
+  const x = $('#toast');
+  x.textContent = t;
+  x.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => x.classList.remove('show'), 2600);
+}
+
+function page(name) {
+  $$('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
+  const titles = { live: 'Live Overview', studio: 'Presence Studio', automate: 'Automations' };
+  $('#pageTitle').textContent = titles[name] || 'Live Overview';
+  $('#crumb').textContent = 'CONTROL CENTER / ' + name.toUpperCase();
+  if (name === 'automate') renderPresets();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$$('[data-page]').forEach(b => b.addEventListener('click', () => page(b.dataset.page)));
+$$('[data-jump]').forEach(b => b.addEventListener('click', () => page(b.dataset.jump)));
+
+function setSwitch(el, on) {
+  el.classList.toggle('on', !!on);
+  el.dataset.on = on ? '1' : '0';
+  el.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+function switchVal(el) { return el.dataset.on === '1'; }
+
+const TYPE_NAMES = { 0: 'Playing', 1: 'Streaming', 2: 'Listening to', 3: 'Watching', 5: 'Competing in' };
+
+function gameArtUrl(g, info) {
+  const candidates = [
+    info?.icon_url, g?.icon_url, info?.icon, g?.icon,
+    info?.cover_url, g?.cover_url, info?.cover, g?.cover,
+    info?.artwork_url, g?.artwork_url, info?.artwork, g?.artwork,
+    info?.image_url, g?.image_url, info?.image, g?.image,
+    info?.assets?.large_image, info?.assets?.largeImage,
+    info?.application?.icon, info?.game?.icon,
+    info?.data?.icon, info?.data?.image, info?.data?.cover,
+    info?.logo_url, g?.logo_url, info?.logo, g?.logo
+  ].filter(v => typeof v === 'string' && v.trim());
+  let u = candidates[0] || '';
+  if (u && !/^https?:|^data:image\//i.test(u)) {
+    const id = g?.id || info?.id || info?.application?.id;
+    if (/^[a-f0-9]{16,}$/i.test(u) && id) u = 'https://cdn.discordapp.com/app-icons/' + encodeURIComponent(id) + '/' + u + '.png?size=128';
+    else u = '';
+  }
+  return u;
+}
+
+function fallbackArt(name) {
+  const initials = String(name || 'GAME').split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+  return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
+    '<defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#9b7bff"/><stop offset="1" stop-color="#21172f"/></linearGradient></defs>' +
+    '<rect width="160" height="160" rx="24" fill="#11131b"/>' +
+    '<rect x="5" y="5" width="150" height="150" rx="21" fill="url(#g)" opacity=".72"/>' +
+    '<text x="80" y="96" text-anchor="middle" font-family="Arial,sans-serif" font-size="48" font-weight="700" fill="white">' + initials.replace(/[&<>]/g, '') + '</text></svg>'
+  );
+}
+
+function artForGame(g) {
+  return g?.icon || g?.art || gameArtUrl(g, g?.info) || fallbackArt(g?.name);
+}
+
+function cfgToForm() {
+  const c = CFG;
+  ['activity', 'device', 'name', 'details', 'state', 'link', 'large', 'small', 'pcur', 'pmax', 'b1l', 'b1u', 'b2l', 'b2u', 'timing', 'tsAgo', 'tsLen'].forEach(k => {
+    if ($('#' + k)) $('#' + k).value = c[k] ?? ({ activity: 0, device: 'Desktop', timing: 'elapsed', tsAgo: 0, tsLen: 0 }[k] ?? '');
+  });
+  GAME = c.game || null;
+  if (GAME) GAME.icon = artForGame(GAME);
+  $('#selectedGame').textContent = GAME ? 'Selected: ' + GAME.name : 'No game selected — custom activity will be used.';
+  if (!formInitialized) $('#gameSearch').value = GAME ? GAME.name : '';
+  setSwitch($('#rotSwitch'), !!c.rotOn);
+  $('#rotSec').value = c.rotSec || 60;
+  $('#sleepHours').value = c.sleepHours || 0;
+  updatePreview();
+}
+
+function formData() {
+  const o = {};
+  ['activity', 'device', 'name', 'details', 'state', 'link', 'large', 'small', 'pcur', 'pmax', 'b1l', 'b1u', 'b2l', 'b2u', 'timing', 'tsAgo', 'tsLen'].forEach(k => o[k] = $('#' + k).value);
+  o.activity = +o.activity;
+  if (Number.isNaN(o.activity) || ![0, 1, 2, 3, 5].includes(o.activity)) o.activity = 0;
+  o.tsAgo = Math.max(0, Math.min(10080, +o.tsAgo || 0));
+  o.tsLen = Math.max(0, Math.min(10080, +o.tsLen || 0));
+  o.game = GAME ? { id: GAME.id, name: GAME.name, icon: (typeof GAME.icon === 'string' && /^https?:\/\//i.test(GAME.icon)) ? GAME.icon : undefined } : null;
+  return o;
+}
+
+function formDataSafe() {
+  return {
+    game: GAME, name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
+    large: $('#large')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
+    b2l: $('#b2l')?.value || '', b2u: $('#b2u')?.value || ''
+  };
+}
+
+function updatePreview() {
+  const d = formDataSafe();
+  const hasGame = !!(d.game && d.game.id);
+  const game = hasGame ? d.game.name : (d.name.trim() || 'Custom activity');
+  const hasActivity = hasGame || !!(d.name.trim() || d.details.trim() || d.state.trim() || d.large.trim());
+  const detail = [d.details, d.state].filter(Boolean).join(' · ') || 'Your activity is ready';
+  const typeName = TYPE_NAMES[Number($('#activity')?.value || 0)] || 'Custom activity';
+
+  ['livePreview', 'studioPreview'].forEach(id => { const el = $('#' + id); if (el) el.style.display = hasActivity ? 'block' : 'none'; });
+  ['livePreviewEmpty', 'studioPreviewEmpty'].forEach(id => { const el = $('#' + id); if (el) el.style.display = hasActivity ? 'none' : 'block'; });
+  ['pvGame', 'edGame'].forEach(id => { const el = $('#' + id); if (el) { el.textContent = game; el.title = game; } });
+  ['pvDetails', 'edDetails'].forEach(id => { const el = $('#' + id); if (el) el.textContent = detail; });
+  ['pvType', 'edType'].forEach(id => { const el = $('#' + id); if (el) el.textContent = typeName + (hasGame ? ' · Game' : ' · Custom'); });
+  ['pvArt', 'edArt'].forEach(id => {
+    const im = $('#' + id);
+    if (!im) return;
+    const src = hasGame ? artForGame(d.game) : (d.large.trim() && /^https?:\/\//i.test(d.large.trim()) ? d.large.trim() : '');
+    im.style.display = src ? 'block' : 'none';
+    if (src && im.src !== src) im.src = src;
+    im.alt = game;
+    im.onerror = () => { im.style.display = 'none'; };
+  });
+  ['pvButtons', 'edButtons'].forEach(id => {
+    const el = $('#' + id);
+    if (el) el.innerHTML = hasActivity
+      ? [[d.b1l, d.b1u], [d.b2l, d.b2u]].filter(x => x[0] && x[1]).map(x => '<span>' + esc(x[0]) + '</span>').join('')
+      : '';
+  });
+  ['pvUser', 'edUser'].forEach(id => { const el = $('#' + id); if (el) el.textContent = ME?.user?.name || 'Discord User'; });
+  const stat = $('#statGame');
+  if (stat) stat.textContent = hasActivity ? game : 'Nothing yet';
+}
+
+$$('#page-studio input, #page-studio select').forEach(el => el.addEventListener('input', updatePreview));
+
+async function saveCfg(extra = {}) {
+  const data = { ...formData(), ...extra };
+  const j = await api('cfg', data);
+  CFG = { ...CFG, ...data };
+  return j;
+}
+
+let gamesLoaded = false, gameInfoRequestedFor = '';
+
+async function refresh() {
+  try {
+    const next = await api('me', undefined, true);
+    if (!next.user && hasAuthenticatedSession && (refresh.lost = (refresh.lost || 0) + 1) < 3) { setTimeout(refresh, 1500); return; }
+    refresh.lost = 0;
+    if (!next.user) {
+      if (hasAuthenticatedSession) toast('Sesi berakhir. Silakan login kembali.');
+      ME = next;
+      hasAuthenticatedSession = false;
+      $('#app').classList.add('hidden');
+      $('#homepage').classList.remove('hidden');
+      return;
+    }
+    ME = next;
+    hasAuthenticatedSession = true;
+    $('#homepage').classList.add('hidden');
+    $('#app').classList.remove('hidden');
+    CFG = ME.cfg || {};
+    $('#sideName').textContent = ME.user.name;
+    $('#sideAvatar').src = ME.user.avatar || '';
+    $('#menuSupport').href = ME.links?.support || '#';
+    $('#menuSupport').style.display = ME.links?.support ? 'flex' : 'none';
+    $('#accountState').textContent = ME.user.name + ' · authenticated';
+    $('#headStatus').textContent = ME.active ? 'Presence active' : 'Connected';
+    $('#headDot').classList.toggle('on', !!ME.active);
+    $('#statStatus').textContent = ME.active ? 'Live' : 'Offline';
+    $('#statGame').textContent = CFG.game?.name || CFG.name || 'Nothing yet';
+    $('#statTransport').textContent = ME.transport ? ME.transport + (ME.lastOk ? ' · updated ' + ago(ME.lastOk) : '') : '—';
+    $('#statCards').textContent = (CFG.cards || []).length;
+    $('#previewState').textContent = ME.active ? 'Live' : 'Offline';
+    $('#previewDot').classList.toggle('on', !!ME.active);
+    $('#engineState').textContent = ME.active ? (ME.transport || 'Running') : 'No active presence';
+    $('#engineDot').classList.toggle('on', !!ME.active);
+    setSwitch($('#presenceToggle'), !!ME.active || pendingActivation);
+    $('#presenceToggle').title = ME.active ? 'Turn RPC off' : (pendingActivation ? 'RPC setup pending' : 'Set up RPC');
+    $('#presenceMessage').textContent = ME.active
+      ? 'Your RPC is currently running on your Discord account. It stays active when you leave this website. Use the switch or Stop RPC to turn it off.'
+      : (pendingActivation ? 'Setup is waiting. Choose your activity and press Save & Push RPC to activate it.'
+        : 'No RPC is running. Turn the switch on to configure and publish a new activity.');
+    $('#accessState').textContent = 'Open — no verification required';
+    if (!formInitialized) { cfgToForm(); formInitialized = true; }
+    if (!gamesLoaded) { gamesLoaded = true; loadGames(''); }
+    updatePreview();
+    if (GAME && gameInfoRequestedFor !== String(GAME.id)) {
+      gameInfoRequestedFor = String(GAME.id);
+      enrichGame(GAME).then(g => {
+        if (GAME && String(GAME.id) === String(g.id)) { GAME.icon = artForGame(g); updatePreview(); }
+      });
+    }
+    renderPresets();
+    $('#footerLinks').innerHTML = [['Support', ME.links?.support], ['YouTube', ME.links?.youtube], ['GitHub', ME.links?.github]]
+      .filter(x => x[1])
+      .map(x => '<a style="margin-left:13px" href="' + esc(x[1]) + '" target="_blank">' + x[0] + ' ↗</a>')
+      .join('');
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function enrichGame(g) {
+  try {
+    const info = await api('gameinfo?id=' + encodeURIComponent(g.id) + '&name=' + encodeURIComponent(g.name));
+    g.info = info;
+    g.art = gameArtUrl(g, info);
+  } catch {
+    g.art = gameArtUrl(g, null);
+  }
+  return g;
+}
