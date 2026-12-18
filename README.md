@@ -30,7 +30,7 @@ Optional: `DISCORD_SCOPES` overrides the requested scopes (e.g. `openid sdk.soci
 
 - **Web (Vercel serverless)** — `api/index.js` + `public/`. Serves the site, login, and API. Stateless: sessions, OAuth states, user configs and tokens live in Upstash Redis (REST).
 - **Worker (always-on process)** — `worker.js`. Runs 24/7 and holds the Discord Gateway WebSocket for each user with presence enabled; handles pushes, preset rotation, the sleep timer and automatic reconnects. It polls Redis for changes, updates each user's presence/status, and stops sessions for deleted users.
-- **Local / single-host mode** — `server.js` serves the web app and embeds the worker on the local JSON store (`data/db.json`).
+- **Local / single-host mode** — `local.js` serves the web app and embeds the worker on the local JSON store (`data/db.json`).
 
 Because Vercel functions cannot hold a WebSocket open for 24/7, the worker must run on a host that keeps a Node process alive (Termux/Android, VPS, Fly, etc.). It can be anywhere as long as it can reach the same Redis and `gateway.discord.gg`.
 
@@ -38,7 +38,7 @@ Because Vercel functions cannot hold a WebSocket open for 24/7, the worker must 
 
 Cocok kalau panel Pterodactyl tidak punya custom domain/HTTPS: Vercel memberi URL HTTPS gratis dan hanya mem-proxy route dinamis ke backend Node.js yang jalan di panel (yang menyimpan `data/db.json` dan worker di proses yang sama). Tidak perlu Upstash.
 
-1. **Panel Pterodactyl** — ganti egg ke **Node.js** (nest Programming languages → pilih egg Node.js, bukan Python; image Node ≥22). Upload folder proyek (tanpa `data/` lama kalau mau fresh). Pastikan startup menjalankan `npm start` atau `node server.js` (di egg Node.js biasanya variable `JS_FILE`/main file → isi `server.js`). Buat `.env` di folder server:
+1. **Panel Pterodactyl** — ganti egg ke **Node.js** (nest Programming languages → pilih egg Node.js, bukan Python; image Node ≥22). Upload folder proyek (tanpa `data/` lama kalau mau fresh). Pastikan startup menjalankan `npm start` atau `node local.js` (di egg Node.js biasanya variable `JS_FILE`/main file → isi `local.js`). Buat `.env` di folder server:
    ```env
    DISCORD_CLIENT_ID=...
    DISCORD_CLIENT_SECRET=...
@@ -94,7 +94,7 @@ Any host that keeps a long-running Node process (VPS, Fly.io, Railway, Render, h
 2. Run `npm start` (web + embedded worker on `data/db.json`) behind a reverse proxy or the platform's TLS.
 3. Keep `DATA_DIR` on a persistent volume.
 
-With Redis configured, `server.js` does not embed the worker unless `EMBED_WORKER=1`; in that case run `npm run worker` alongside it.
+With Redis configured, `local.js` does not embed the worker unless `EMBED_WORKER=1`; in that case run `npm run worker` alongside it.
 
 ## Environment variables
 
@@ -106,12 +106,12 @@ With Redis configured, `server.js` does not embed the worker unless `EMBED_WORKE
 | `PUBLIC_URL` | production | Public base URL, e.g. `https://rpc.example.com`; used to build the redirect URI and cookies |
 | `UPSTASH_REDIS_REST_URL` | Vercel + worker | Upstash Redis REST URL (shared state) |
 | `UPSTASH_REDIS_REST_TOKEN` | Vercel + worker | Upstash Redis REST token |
-| `BACKEND_URL` | Vercel proxy mode | URL backend `server.js` (mis. `http://host:2069`); aktifkan mode proxy tanpa Upstash |
+| `BACKEND_URL` | Vercel proxy mode | URL backend `local.js` (mis. `http://host:2069`); aktifkan mode proxy tanpa Upstash |
 | `PROXY_SECRET` | opsional | Shared secret header `x-proxy-secret` antara Vercel dan backend panel/Termux |
 | `REDIS_PREFIX` | no | Redis key prefix (default `nc`) |
 | `WORKER_POLL_MS` | no | Worker poll interval (default 8000 with Redis, 1500 with FileStore) |
 | `ACK_TIMEOUT_MS` | no | How long web requests wait for the worker ack (default 10500) |
-| `EMBED_WORKER` | no | `0`/`1` to disable/force the embedded worker in `server.js` |
+| `EMBED_WORKER` | no | `0`/`1` to disable/force the embedded worker in `local.js` |
 | `PORT` | no | HTTP port (default `3000`) |
 | `DATA_DIR` | no | Where `db.json` and the games cache live in local mode (default `./data`) |
 | `LINK_SUPPORT` / `LINK_YOUTUBE` / `LINK_GITHUB` | no | Footer / menu links |

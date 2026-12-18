@@ -238,7 +238,7 @@ if (isMain) {
   const log = (...a) => console.log(new Date().toISOString(), ...a);
   const store = storeFromEnv();
   if (store instanceof FileStore) {
-    log('WARNING: worker running on local FileStore — only use this for single-process local mode (server.js embeds the worker). Production needs UPSTASH_REDIS_REST_URL/TOKEN.');
+    log('WARNING: worker running on local FileStore — only use this for single-process local mode (local.js embeds the worker). Production needs UPSTASH_REDIS_REST_URL/TOKEN.');
   }
   if (!config.configured) log('WARNING: DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET missing — presence pushes will fail.');
   const worker = startWorker({ store, config, log });

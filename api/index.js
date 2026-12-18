@@ -2,7 +2,7 @@
 // Two modes:
 // 1) Redis mode (default): full web+API on Vercel, shared state in Upstash Redis, worker.js elsewhere.
 // 2) Proxy mode (BACKEND_URL set): Vercel serves static files and proxies dynamic routes to a
-//    full Nevercry Studio Node process (server.js + embedded worker + data/db.json) on another host.
+//    full Nevercry Studio Node process (local.js + embedded worker + data/db.json) on another host.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnvFile, getConfig, ROOT } from '../lib/config.js';
