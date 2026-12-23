@@ -112,21 +112,122 @@ $('#saveAuto').onclick = async () => {
 };
 
 $('#addPreset').onclick = async () => {
-  try { await saveCfg(); await api('cards', { action: 'add' }); toast('Preset saved'); refresh(); } catch (e) { toast(e.message); }
+  try {
+    await saveCfg();
+    await api('cards', { action: 'add' });
+    const search = $('#presetSearch');
+    if (search) search.value = '';
+    toast('Preset saved');
+    await refresh();
+  } catch (e) { toast(e.message); }
 };
 
-function renderPresets() {
-  const a = CFG.cards || [];
-  $('#presetList').innerHTML = a.length
-    ? a.map((c, i) => `<div class="saved"><div><b>${esc(c.game?.name || c.name || 'Untitled presence')}</b><div class="tiny muted">${esc(c.details || 'No details')}</div></div><div class="row"><button class="btn small" data-use="${i}">Use</button><button class="btn small danger" data-del="${i}">×</button></div></div>`).join('')
-    : '<div class="empty">No presets saved yet. Build a presence and save it here.</div>';
-  $$('[data-use]').forEach(b => b.onclick = async () => {
-    try { await api('cards', { action: 'use', i: +b.dataset.use }); toast('Preset loaded'); formInitialized = false; refresh(); } catch (e) { toast(e.message); }
+let presetRequestSeq = 0;
+let presetSearchTimer;
+
+function presetCardMarkup(item, idx) {
+  const c = item.card || {};
+  const game = c.game && c.game.name ? c.game : null;
+  const title = game ? game.name : (c.name || 'Untitled presence');
+  const detail = [c.details, c.state].filter(Boolean).join(' · ') || 'Tanpa detail';
+  const typeName = TYPE_NAMES[Number(c.activity || 0)] || 'Custom activity';
+  const art = cardArt(c);
+  const buttons = [[c.b1l, c.b1u], [c.b2l, c.b2u]]
+    .filter(x => x[0] && String(x[0]).trim() && /^https?:\/\//i.test(x[1] || ''));
+  const timing = previewTiming(c);
+  const creatorName = item.creator?.name || 'Discord User';
+  const avatar = item.creator?.avatar && /^https?:\/\//i.test(item.creator.avatar)
+    ? '<img class="preset-avatar" src="' + esc(item.creator.avatar) + '" alt="" loading="lazy">'
+    : '<span class="preset-avatar preset-avatar-fallback" aria-hidden="true">' + esc(creatorName.slice(0, 1).toUpperCase() || '?') + '</span>';
+  return '<article class="preset-card">'
+    + '<div class="preset-meta">' + avatar
+    + '<div class="preset-who"><b>' + esc(creatorName) + '</b><span>' + (item.mine ? 'Preset milikmu' : 'Kreator preset') + '</span></div>'
+    + (item.mine ? '<span class="pill preset-owner">Milikmu</span>' : '')
+    + '</div>'
+    + '<div class="preview preset-preview">'
+    + '<div class="previewtop"><div class="previewtag">' + esc(typeName + (game ? ' · Game' : ' · Custom')) + '</div></div>'
+    + '<div class="previewbody"><div class="art">' + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '') + '</div>'
+    + '<div class="txt"><strong>' + esc(title) + '</strong><p>' + esc(detail) + '</p></div></div>'
+    + (timing.visible
+      ? '<div class="previewtime"><div class="previewtimerow"><span>' + esc(timing.text) + '</span></div>'
+        + (timing.showBar ? '<div class="previewbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(timing.percent) + '"><i style="width:' + timing.percent.toFixed(1) + '%"></i></div>' : '')
+        + '</div>'
+      : '')
+    + (buttons.length ? '<div class="previewbuttons">' + buttons.map(x => '<span>' + esc(String(x[0]).trim()) + '</span>').join('') + '</div>' : '')
+    + '</div>'
+    + '<div class="preset-actions">'
+    + '<button class="btn small primary" type="button" data-preset-use="' + idx + '">Pakai</button>'
+    + (item.mine
+      ? '<button class="btn small danger" type="button" data-preset-del="' + idx + '">Hapus</button>'
+      : '<button class="btn small" type="button" data-preset-copy="' + idx + '">＋ Simpan</button>')
+    + '</div></article>';
+}
+
+async function renderPresets() {
+  const listEl = $('#presetList');
+  if (!listEl) return;
+  const q = ($('#presetSearch')?.value || '').trim();
+  const seq = ++presetRequestSeq;
+  let data;
+  try {
+    data = await api('presets' + (q ? '?q=' + encodeURIComponent(q) : ''));
+  } catch (e) {
+    if (seq === presetRequestSeq) listEl.innerHTML = '<div class="empty">Gagal memuat preset: ' + esc(e.message || 'Unknown error') + '</div>';
+    return;
+  }
+  if (seq !== presetRequestSeq) return;
+  const list = Array.isArray(data) ? data : (data.presets || []);
+  const count = $('#presetCount');
+  if (count) count.textContent = (data.total ?? list.length) + ' preset';
+  if (!list.length) {
+    listEl.innerHTML = '<div class="empty">' + (q
+      ? 'Tidak ada preset yang cocok dengan pencarian.'
+      : 'Belum ada preset. Bangun aktivitas di Studio lalu tekan Simpan saat ini.') + '</div>';
+    return;
+  }
+  listEl.innerHTML = list.map(presetCardMarkup).join('');
+
+  $$('[data-preset-use]').forEach(b => b.onclick = async () => {
+    const item = list[+b.dataset.presetUse];
+    if (!item || b.disabled) return;
+    b.disabled = true;
+    try {
+      if (item.mine) await api('cards', { action: 'use', i: item.index });
+      else await api('cards', { action: 'useGlobal', ownerId: item.ownerId, i: item.index });
+      toast('Preset loaded');
+      formInitialized = false;
+      await refresh();
+      page('studio');
+    } catch (e) { toast(e.message); b.disabled = false; }
   });
-  $$('[data-del]').forEach(b => b.onclick = async () => {
-    try { await api('cards', { action: 'del', i: +b.dataset.del }); toast('Preset removed'); refresh(); } catch (e) { toast(e.message); }
+  $$('[data-preset-copy]').forEach(b => b.onclick = async () => {
+    const item = list[+b.dataset.presetCopy];
+    if (!item || b.disabled) return;
+    b.disabled = true;
+    try {
+      await api('cards', { action: 'copy', ownerId: item.ownerId, i: item.index });
+      toast('Preset disimpan ke daftarmu');
+      await refresh();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+  $$('[data-preset-del]').forEach(b => b.onclick = async () => {
+    const item = list[+b.dataset.presetDel];
+    if (!item || b.disabled) return;
+    if (!confirm('Hapus preset ini dari daftarmu?')) return;
+    b.disabled = true;
+    try {
+      await api('cards', { action: 'del', i: item.index });
+      toast('Preset removed');
+      await refresh();
+    } catch (e) { toast(e.message); b.disabled = false; }
   });
 }
+
+const presetSearchInput = $('#presetSearch');
+if (presetSearchInput) presetSearchInput.addEventListener('input', () => {
+  clearTimeout(presetSearchTimer);
+  presetSearchTimer = setTimeout(renderPresets, 220);
+});
 
 $('#stopAll').onclick = async () => {
   try {

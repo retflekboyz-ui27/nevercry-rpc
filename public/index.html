@@ -197,9 +197,13 @@
         <div class="txt">
           <strong id="pvGame">No activity selected</strong>
           <p id="pvDetails">Your activity details will appear here.</p>
-          <div class="previewbuttons" id="pvButtons"></div>
         </div>
       </div>
+      <div class="previewtime" id="pvTimeWrap" hidden>
+        <div class="previewtimerow"><span id="pvTime"></span></div>
+        <div class="previewbar" id="pvBarTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i id="pvBar"></i></div>
+      </div>
+      <div class="previewbuttons" id="pvButtons"></div>
     </div>
   </div>
 
@@ -252,9 +256,13 @@
         <div class="txt">
           <strong id="edGame">Your activity</strong>
           <p id="edDetails">Details appear here</p>
-          <div class="previewbuttons" id="edButtons"></div>
         </div>
       </div>
+      <div class="previewtime" id="edTimeWrap" hidden>
+        <div class="previewtimerow"><span id="edTime"></span></div>
+        <div class="previewbar" id="edBarTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i id="edBar"></i></div>
+      </div>
+      <div class="previewbuttons" id="edButtons"></div>
     </div>
   </div>
 
@@ -336,11 +344,15 @@
   <div class="status">
     <div>
       <h1>Preset</h1>
-      <p class="status-sub">Preset aktivitas yang kamu simpan. Pakai untuk berpindah cepat.</p>
+      <p class="status-sub">Cari dan pakai preset aktivitas yang disimpan oleh semua pengguna.</p>
     </div>
     <button class="btn small" id="addPreset" type="button">＋ Simpan saat ini</button>
   </div>
-  <div id="presetList" class="savedlist"><div class="empty">No presets saved yet.</div></div>
+  <div class="preset-toolbar">
+    <input id="presetSearch" type="search" placeholder="Cari preset, game, atau kreator…" autocomplete="off" aria-label="Cari preset">
+    <span class="pill" id="presetCount">0 preset</span>
+  </div>
+  <div id="presetList" class="savedlist"><div class="empty">Memuat preset…</div></div>
 </section>
 
 <section class="page" id="page-automate">

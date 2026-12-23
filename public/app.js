@@ -63,10 +63,10 @@ function toast(t) {
 function page(name) {
   $$('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
-  const titles = { live: 'Live Overview', studio: 'Presence Studio', automate: 'Automations' };
+  const titles = { live: 'Live Overview', studio: 'Presence Studio', preset: 'Preset', automate: 'Automations' };
   $('#pageTitle').textContent = titles[name] || 'Live Overview';
   $('#crumb').textContent = 'CONTROL CENTER / ' + name.toUpperCase();
-  if (name === 'automate') renderPresets();
+  if (name === 'preset') renderPresets();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -117,6 +117,64 @@ function artForGame(g) {
   return g?.icon || g?.art || gameArtUrl(g, g?.info) || fallbackArt(g?.name);
 }
 
+function isImageSrc(v) {
+  const s = String(v || '').trim();
+  if (/^https?:\/\//i.test(s)) return true;
+  if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(s)) return true;
+  return /^data:image\/svg\+xml(?:;charset=utf-8)?,[^<>"']+$/i.test(s);
+}
+
+function formatDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+}
+
+function previewTiming(d) {
+  const mode = d.timing || 'elapsed';
+  if (mode === 'none') return { visible: false, text: '', percent: 0, showBar: false };
+  const ago = Math.max(0, Math.min(10080, +d.tsAgo || 0));
+  const len = Math.max(0, Math.min(10080, +d.tsLen || 0));
+  if (mode === 'range') {
+    if (len <= 0) return { visible: true, text: 'Durasi belum diatur', percent: 0, showBar: true };
+    const remain = len - ago;
+    const percent = Math.max(0, Math.min(100, (ago / len) * 100));
+    return {
+      visible: true,
+      text: remain > 0 ? 'Sisa ' + formatDuration(remain * 60000) : 'Waktu habis',
+      percent,
+      showBar: true
+    };
+  }
+  return { visible: true, text: 'Berjalan ' + formatDuration(ago * 60000), percent: 100, showBar: false };
+}
+
+function applyPreviewTiming(prefix, d) {
+  const info = previewTiming(d);
+  const wrap = $('#' + prefix + 'TimeWrap');
+  if (wrap) wrap.hidden = !info.visible;
+  const txt = $('#' + prefix + 'Time');
+  if (txt) txt.textContent = info.text;
+  const track = $('#' + prefix + 'BarTrack');
+  if (track) {
+    track.hidden = !info.showBar;
+    track.setAttribute('aria-valuenow', String(Math.round(info.percent)));
+  }
+  const bar = $('#' + prefix + 'Bar');
+  if (bar) bar.style.width = info.showBar ? info.percent.toFixed(1) + '%' : '0%';
+}
+
+function cardArt(c) {
+  const custom = isImageSrc(c && c.large) ? String(c.large).trim() : '';
+  if (custom) return custom;
+  const game = c && c.game && c.game.name ? c.game : null;
+  return game ? artForGame(game) : '';
+}
+
 function cfgToForm() {
   const c = CFG;
   ['activity', 'device', 'name', 'details', 'state', 'link', 'large', 'small', 'pcur', 'pmax', 'b1l', 'b1u', 'b2l', 'b2u', 'timing', 'tsAgo', 'tsLen'].forEach(k => {
@@ -139,25 +197,26 @@ function formData() {
   if (Number.isNaN(o.activity) || ![0, 1, 2, 3, 5].includes(o.activity)) o.activity = 0;
   o.tsAgo = Math.max(0, Math.min(10080, +o.tsAgo || 0));
   o.tsLen = Math.max(0, Math.min(10080, +o.tsLen || 0));
-  o.game = GAME ? { id: GAME.id, name: GAME.name, icon: (typeof GAME.icon === 'string' && /^https?:\/\//i.test(GAME.icon)) ? GAME.icon : undefined } : null;
+  o.game = GAME ? { id: GAME.id, name: GAME.name, icon: (typeof GAME.icon === 'string' && isImageSrc(GAME.icon)) ? GAME.icon : undefined } : null;
   return o;
 }
 
 function formDataSafe() {
   return {
-    game: GAME, name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
+    game: GAME, activity: +($('#activity')?.value || 0), name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
     large: $('#large')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
-    b2l: $('#b2l')?.value || '', b2u: $('#b2u')?.value || ''
+    b2l: $('#b2l')?.value || '', b2u: $('#b2u')?.value || '',
+    timing: $('#timing')?.value || 'elapsed', tsAgo: $('#tsAgo')?.value || 0, tsLen: $('#tsLen')?.value || 0
   };
 }
 
 function updatePreview() {
   const d = formDataSafe();
-  const hasGame = !!(d.game && d.game.id);
+  const hasGame = !!(d.game && d.game.name);
   const game = hasGame ? d.game.name : (d.name.trim() || 'Custom activity');
   const hasActivity = hasGame || !!(d.name.trim() || d.details.trim() || d.state.trim() || d.large.trim());
   const detail = [d.details, d.state].filter(Boolean).join(' · ') || 'Your activity is ready';
-  const typeName = TYPE_NAMES[Number($('#activity')?.value || 0)] || 'Custom activity';
+  const typeName = TYPE_NAMES[Number(d.activity)] || 'Custom activity';
 
   ['livePreview', 'studioPreview'].forEach(id => { const el = $('#' + id); if (el) el.style.display = hasActivity ? 'block' : 'none'; });
   ['livePreviewEmpty', 'studioPreviewEmpty'].forEach(id => { const el = $('#' + id); if (el) el.style.display = hasActivity ? 'none' : 'block'; });
@@ -167,18 +226,23 @@ function updatePreview() {
   ['pvArt', 'edArt'].forEach(id => {
     const im = $('#' + id);
     if (!im) return;
-    const src = hasGame ? artForGame(d.game) : (d.large.trim() && /^https?:\/\//i.test(d.large.trim()) ? d.large.trim() : '');
+    const customArt = isImageSrc(d.large) ? d.large.trim() : '';
+    const src = customArt || (hasGame ? artForGame(d.game) : '');
     im.style.display = src ? 'block' : 'none';
-    if (src && im.src !== src) im.src = src;
-    im.alt = game;
+    if (src) { if (im.getAttribute('src') !== src) im.setAttribute('src', src); im.alt = game; }
+    else im.removeAttribute('src');
     im.onerror = () => { im.style.display = 'none'; };
   });
   ['pvButtons', 'edButtons'].forEach(id => {
     const el = $('#' + id);
     if (el) el.innerHTML = hasActivity
-      ? [[d.b1l, d.b1u], [d.b2l, d.b2u]].filter(x => x[0] && x[1]).map(x => '<span>' + esc(x[0]) + '</span>').join('')
+      ? [[d.b1l, d.b1u], [d.b2l, d.b2u]]
+        .filter(x => x[0] && x[0].trim() && /^https?:\/\//i.test(x[1] || ''))
+        .map(x => '<span>' + esc(x[0].trim()) + '</span>').join('')
       : '';
   });
+  applyPreviewTiming('pv', d);
+  applyPreviewTiming('ed', d);
   ['pvUser', 'edUser'].forEach(id => { const el = $('#' + id); if (el) el.textContent = ME?.user?.name || 'Discord User'; });
   const stat = $('#statGame');
   if (stat) stat.textContent = hasActivity ? game : 'Nothing yet';

@@ -46,6 +46,25 @@ test('cleanCard strips presence flag', () => {
   assert.equal(card.presence, false);
 });
 
+test('cleanCard keeps preset media (custom images and inline game icon)', () => {
+  const icon = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>');
+  const card = cleanCard({
+    name: 'Media preset',
+    large: 'https://cdn.example/art.png',
+    small: 'https://cdn.example/small.png',
+    game: { id: '123', name: 'Minecraft', icon }
+  });
+  assert.equal(card.large, 'https://cdn.example/art.png');
+  assert.equal(card.small, 'https://cdn.example/small.png');
+  assert.equal(card.game.name, 'Minecraft');
+  assert.equal(card.game.icon, icon);
+});
+
+test('cleanGame rejects unsafe icon URLs', () => {
+  assert.equal(cleanCfg({ game: { id: '1', name: 'Bad', icon: 'javascript:alert(1)' } }).game.icon, undefined);
+  assert.equal(cleanCfg({ game: { id: '1', name: 'Bad', icon: 'data:text/html,<script>' } }).game.icon, undefined);
+});
+
 test('buildActivity builds a custom activity', async () => {
   const a = await buildActivity({ ...DEFAULT_CFG, name: 'My app', details: 'Working', timing: 'elapsed', tsAgo: 5 }, { appId: '42', now: 1_000_000 });
   assert.equal(a.name, 'My app');
