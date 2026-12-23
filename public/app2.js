@@ -57,6 +57,7 @@ $('#saveOnly').onclick = async () => {
 $('#clearForm').onclick = () => {
   GAME = null;
   ['name', 'details', 'state', 'link', 'large', 'small', 'pcur', 'pmax', 'b1l', 'b1u', 'b2l', 'b2u'].forEach(k => $('#' + k).value = '');
+  ['largeFile', 'smallFile'].forEach(id => { const f = $('#' + id); if (f) f.value = ''; });
   $('#selectedGame').textContent = 'No game selected — custom activity will be used.';
   $('#gameSearch').value = '';
   updatePreview();
@@ -129,27 +130,41 @@ function presetCardMarkup(item, idx) {
   const c = item.card || {};
   const game = c.game && c.game.name ? c.game : null;
   const title = game ? game.name : (c.name || 'Untitled presence');
-  const detail = [c.details, c.state].filter(Boolean).join(' · ') || 'Tanpa detail';
+  const details = c.details ? String(c.details) : '';
+  const state = c.state ? String(c.state) : '';
+  const detailsLine = details || (!state ? 'Your activity is ready' : '');
   const typeName = TYPE_NAMES[Number(c.activity || 0)] || 'Custom activity';
   const art = cardArt(c);
+  const smallArt = isImageSrc(c.small) ? String(c.small).trim() : '';
   const buttons = [[c.b1l, c.b1u], [c.b2l, c.b2u]]
     .filter(x => x[0] && String(x[0]).trim() && /^https?:\/\//i.test(x[1] || ''));
   const timing = previewTiming(c);
+  const listening = Number(c.activity || 0) === 2;
   const creatorName = item.creator?.name || 'Discord User';
   const avatar = item.creator?.avatar && /^https?:\/\//i.test(item.creator.avatar)
     ? '<img class="preset-avatar" src="' + esc(item.creator.avatar) + '" alt="" loading="lazy">'
     : '<span class="preset-avatar preset-avatar-fallback" aria-hidden="true">' + esc(creatorName.slice(0, 1).toUpperCase() || '?') + '</span>';
+  const timerLine = !listening && timing.visible
+    ? '<span class="previewtimer" aria-label="' + esc(timing.label || timing.text) + '">' + TIMER_ICON_SVG + '<span>' + esc(timing.text) + '</span></span>'
+    : '';
   return '<article class="preset-card">'
     + '<div class="preset-meta">' + avatar
     + '<div class="preset-who"><b>' + esc(creatorName) + '</b><span>' + (item.mine ? 'Preset milikmu' : 'Kreator preset') + '</span></div>'
     + (item.mine ? '<span class="pill preset-owner">Milikmu</span>' : '')
     + '</div>'
     + '<div class="preview preset-preview">'
-    + '<div class="previewtop"><div class="previewtag">' + esc(typeName + (game ? ' · Game' : ' · Custom')) + '</div></div>'
-    + '<div class="previewbody"><div class="art">' + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '') + '</div>'
-    + '<div class="txt"><strong>' + esc(title) + '</strong><p>' + esc(detail) + '</p></div></div>'
-    + (timing.visible
-      ? '<div class="previewtime"><div class="previewtimerow"><span>' + esc(timing.text) + '</span></div>'
+    + '<div class="previewtop"><div class="previewtag">' + esc(typeName) + '</div></div>'
+    + '<div class="previewbody"><div class="art">'
+    + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '')
+    + (smallArt ? '<img class="smallart" src="' + esc(smallArt) + '" alt="" loading="lazy">' : '')
+    + '</div>'
+    + '<div class="txt"><strong>' + esc(title) + '</strong>'
+    + (detailsLine ? '<p>' + esc(detailsLine) + '</p>' : '')
+    + (state ? '<p>' + esc(state) + '</p>' : '')
+    + timerLine
+    + '</div></div>'
+    + (listening && timing.visible
+      ? '<div class="previewtime"><div class="previewtimerow"><span>' + esc(timing.label || timing.text) + '</span></div>'
         + (timing.showBar ? '<div class="previewbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(timing.percent) + '"><i style="width:' + timing.percent.toFixed(1) + '%"></i></div>' : '')
         + '</div>'
       : '')
@@ -228,6 +243,94 @@ if (presetSearchInput) presetSearchInput.addEventListener('input', () => {
   clearTimeout(presetSearchTimer);
   presetSearchTimer = setTimeout(renderPresets, 220);
 });
+
+const MEDIA_DATAURL_LIMIT = 840000;
+
+function readFileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('Gagal membaca file gambar'));
+    r.readAsDataURL(file);
+  });
+}
+
+function resizeImageFile(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const sw = img.naturalWidth || img.width || 1;
+        const sh = img.naturalHeight || img.height || 1;
+        const scale = Math.min(1, maxDim / Math.max(sw, sh));
+        const w = Math.max(1, Math.round(sw * scale));
+        const h = Math.max(1, Math.round(sh * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas tidak tersedia');
+        ctx.drawImage(img, 0, 0, w, h);
+        let data = canvas.toDataURL('image/webp', quality);
+        if (!/^data:image\/webp/i.test(data)) data = canvas.toDataURL('image/jpeg', quality);
+        resolve(data);
+      } catch { reject(new Error('Gagal memproses gambar')); }
+      finally { URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('File gambar tidak valid')); };
+    img.src = url;
+  });
+}
+
+async function imageFileToDataUrl(file) {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  if (!file || !allowed.includes(file.type)) throw new Error('Format gambar harus PNG, JPG, WEBP, atau GIF');
+  if (file.size > 15 * 1024 * 1024) throw new Error('Ukuran gambar terlalu besar (maks. 15 MB)');
+  if (file.size <= 450 * 1024) return readFileDataUrl(file);
+  let last = '';
+  for (const [maxDim, quality] of [[1200, 0.86], [900, 0.8], [700, 0.72], [520, 0.65]]) {
+    last = await resizeImageFile(file, maxDim, quality);
+    if (last.length <= MEDIA_DATAURL_LIMIT) return last;
+  }
+  throw new Error(last ? 'Gambar terlalu besar setelah dikompres' : 'Gagal memproses gambar');
+}
+
+async function uploadMediaKind(kind, file, btn) {
+  const input = $('#' + kind);
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Mengunggah…';
+  try {
+    const dataUrl = await imageFileToDataUrl(file);
+    if (dataUrl.length > MEDIA_DATAURL_LIMIT) throw new Error('Gambar terlalu besar setelah dikompres');
+    const j = await api('media', { dataUrl });
+    if (!j || !j.url) throw new Error('Upload gagal: URL gambar tidak diterima');
+    if (input) input.value = j.url;
+    updatePreview();
+    toast(kind === 'large' ? 'Gambar besar berhasil diupload' : 'Gambar kecil berhasil diupload');
+  } catch (e) {
+    toast(e.message || 'Upload gagal');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+function setupMediaUpload(kind) {
+  const btn = $('#' + kind + 'UploadBtn');
+  const file = $('#' + kind + 'File');
+  if (!btn || !file) return;
+  btn.onclick = () => file.click();
+  file.onchange = async () => {
+    const picked = file.files && file.files[0];
+    if (!picked) return;
+    await uploadMediaKind(kind, picked, btn);
+    file.value = '';
+  };
+}
+setupMediaUpload('large');
+setupMediaUpload('small');
 
 $('#stopAll').onclick = async () => {
   try {

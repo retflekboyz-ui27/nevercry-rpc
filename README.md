@@ -22,7 +22,7 @@ npm test              # unit tests for config/presence building
    - Copy the Client ID and Client Secret into `.env`.
    - The app requests scopes `identify` and `sdk.social_layer_presence`.
 4. Copy the application **ID** into `DISCORD_CLIENT_ID` as well; it is used as the RPC `application_id`.
-5. Under **Rich Presence / Art Assets** you may upload assets, but this project prefers external image URLs, which are registered automatically via the `external-assets` API.
+5. Under **Rich Presence / Art Assets** you may upload assets, but this project uses external image URLs, which are registered automatically via the `external-assets` API. Images uploaded directly in the studio are stored behind `/media/<id>` and served from the app's public URL.
 
 Optional: `DISCORD_SCOPES` overrides the requested scopes (e.g. `openid sdk.social_layer_presence`, which is the Social SDK's documented default presence scope set).
 
@@ -53,7 +53,7 @@ Cocok kalau panel Pterodactyl tidak punya custom domain/HTTPS: Vercel memberi UR
    - `PROXY_SECRET` = sama dengan di `.env` panel
    Tidak perlu Upstash atau Discord creds di Vercel untuk mode ini.
 3. **Discord Developer Portal** → OAuth2 → Redirects tambahkan `https://<project>.vercel.app/auth/callback`.
-4. Buka URL Vercel → login → dashboard → Save & Push RPC. Vercel menyajikan file statis dari `public/` dan mem-proxy `/login`, `/auth/*`, `/logout`, `/site-links.js`, `/api/*` ke backend panel.
+4. Buka URL Vercel → login → dashboard → Save & Push RPC. Vercel menyajikan file statis dari `public/` dan mem-proxy `/login`, `/auth/*`, `/logout`, `/site-links.js`, `/api/*`, `/media/*` ke backend panel.
 
 Catatan: hop Vercel → panel memakai HTTP polos (alamat allocation panel), jadi cookie sesi lewat HTTP di jaringan tersebut — `PROXY_SECRET` mencegah akses langsung ke API panel, tapi bukan enkripsi. Untuk keamanan penuh pakai mode Upstash + HTTPS atau pasang Cloudflare Tunnel di panel.
 
@@ -122,9 +122,10 @@ Without client credentials the site still starts, but login is disabled (redirec
 
 - **Auth**: Discord OAuth2 (`identify sdk.social_layer_presence`), HttpOnly session cookie `nc_sid`. Any Discord account gets dashboard access immediately. Sessions and OAuth states are stored server-side in the store (Redis or JSON file).
 - **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token.
-- **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets.
+- **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets. Studio uploads are compressed client-side, stored via the store (`data/media/` or Redis), and exposed as public `/media/<id>` URLs so Discord can fetch them.
+- **Presets**: saved presets are public across logged-in users through `GET /api/presets?q=...`; another user's preset can be loaded (`useGlobal`) or copied (`copy`) while keeping its image media.
 - **Automation**: the worker checks preset rotation and the sleep timer on every poll.
-- **Storage**: Upstash Redis (REST) in Vercel+worker mode, or `data/db.json` locally; 7-day cache of Discord's detectable game list.
+- **Storage**: Upstash Redis (REST) in Vercel+worker mode, or `data/db.json` locally; 7-day cache of Discord's detectable game list. Uploaded images live in `data/media/` locally or Redis keys under the same prefix.
 
 ## Notes
 

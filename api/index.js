@@ -97,7 +97,7 @@ export default async function handler(req, res) {
   const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
   const url = new URL(req.url, `${proto}://${host}`);
   const p = url.pathname;
-  const dynamic = p === '/login' || p === '/logout' || p === '/site-links.js' || p.startsWith('/auth/') || p.startsWith('/api/');
+  const dynamic = p === '/login' || p === '/logout' || p === '/site-links.js' || p.startsWith('/auth/') || p.startsWith('/api/') || p.startsWith('/media/');
   if (dynamic) return proxyToBackend(req, res, url);
   if (req.method === 'GET' && servePublic(req, res, url)) return;
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

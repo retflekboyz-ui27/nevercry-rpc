@@ -136,37 +136,50 @@ function formatDuration(ms) {
 
 function previewTiming(d) {
   const mode = d.timing || 'elapsed';
-  if (mode === 'none') return { visible: false, text: '', percent: 0, showBar: false };
+  if (mode === 'none') return { visible: false, text: '', label: '', percent: 0, showBar: false, kind: 'none' };
   const ago = Math.max(0, Math.min(10080, +d.tsAgo || 0));
   const len = Math.max(0, Math.min(10080, +d.tsLen || 0));
-  if (mode === 'range') {
-    if (len <= 0) return { visible: true, text: 'Durasi belum diatur', percent: 0, showBar: true };
-    const remain = len - ago;
+  if (mode === 'range' && len > 0) {
+    const remain = Math.max(0, len - ago);
     const percent = Math.max(0, Math.min(100, (ago / len) * 100));
+    const time = formatDuration(remain * 60000);
     return {
       visible: true,
-      text: remain > 0 ? 'Sisa ' + formatDuration(remain * 60000) : 'Waktu habis',
+      text: time,
+      label: remain > 0 ? 'Sisa ' + time : 'Waktu habis',
       percent,
-      showBar: true
+      showBar: true,
+      kind: 'range'
     };
   }
-  return { visible: true, text: 'Berjalan ' + formatDuration(ago * 60000), percent: 100, showBar: false };
+  const time = formatDuration(ago * 60000);
+  return { visible: true, text: time, label: 'Berjalan ' + time, percent: 100, showBar: false, kind: 'elapsed' };
 }
 
 function applyPreviewTiming(prefix, d) {
   const info = previewTiming(d);
+  const listening = Number(d.activity) === 2;
+  const timer = $('#' + prefix + 'Timer');
+  if (timer) {
+    timer.hidden = !(info.visible && !listening);
+    const txt = $('#' + prefix + 'TimerText');
+    if (txt) txt.textContent = info.text;
+    if (info.visible) timer.setAttribute('aria-label', info.label || info.text);
+  }
   const wrap = $('#' + prefix + 'TimeWrap');
-  if (wrap) wrap.hidden = !info.visible;
+  if (wrap) wrap.hidden = !(info.visible && listening);
   const txt = $('#' + prefix + 'Time');
-  if (txt) txt.textContent = info.text;
+  if (txt) txt.textContent = info.label || info.text;
   const track = $('#' + prefix + 'BarTrack');
   if (track) {
-    track.hidden = !info.showBar;
+    track.hidden = !(info.visible && listening && info.showBar);
     track.setAttribute('aria-valuenow', String(Math.round(info.percent)));
   }
   const bar = $('#' + prefix + 'Bar');
-  if (bar) bar.style.width = info.showBar ? info.percent.toFixed(1) + '%' : '0%';
+  if (bar) bar.style.width = (info.visible && listening && info.showBar) ? info.percent.toFixed(1) + '%' : '0%';
 }
+
+const TIMER_ICON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.58 16.09l-1.09-7.66C20.21 6.46 18.52 5 16.53 5H7.47C5.48 5 3.79 6.46 3.51 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.26 2.25c.48.48 1.12.75 1.8.75 1.55 0 2.74-1.37 2.52-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4-1c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm2 3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/></svg>';
 
 function cardArt(c) {
   const custom = isImageSrc(c && c.large) ? String(c.large).trim() : '';
@@ -204,7 +217,7 @@ function formData() {
 function formDataSafe() {
   return {
     game: GAME, activity: +($('#activity')?.value || 0), name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
-    large: $('#large')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
+    large: $('#large')?.value || '', small: $('#small')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
     b2l: $('#b2l')?.value || '', b2u: $('#b2u')?.value || '',
     timing: $('#timing')?.value || 'elapsed', tsAgo: $('#tsAgo')?.value || 0, tsLen: $('#tsLen')?.value || 0
   };
@@ -214,15 +227,27 @@ function updatePreview() {
   const d = formDataSafe();
   const hasGame = !!(d.game && d.game.name);
   const game = hasGame ? d.game.name : (d.name.trim() || 'Custom activity');
-  const hasActivity = hasGame || !!(d.name.trim() || d.details.trim() || d.state.trim() || d.large.trim());
-  const detail = [d.details, d.state].filter(Boolean).join(' · ') || 'Your activity is ready';
+  const hasActivity = hasGame || !!(d.name.trim() || d.details.trim() || d.state.trim() || d.large.trim() || d.small.trim());
+  const details = d.details.trim();
+  const state = d.state.trim();
   const typeName = TYPE_NAMES[Number(d.activity)] || 'Custom activity';
 
   ['livePreview', 'studioPreview'].forEach(id => { const el = $('#' + id); if (el) el.style.display = hasActivity ? 'block' : 'none'; });
   ['livePreviewEmpty', 'studioPreviewEmpty'].forEach(id => { const el = $('#' + id); if (el) el.style.display = hasActivity ? 'none' : 'block'; });
   ['pvGame', 'edGame'].forEach(id => { const el = $('#' + id); if (el) { el.textContent = game; el.title = game; } });
-  ['pvDetails', 'edDetails'].forEach(id => { const el = $('#' + id); if (el) el.textContent = detail; });
-  ['pvType', 'edType'].forEach(id => { const el = $('#' + id); if (el) el.textContent = typeName + (hasGame ? ' · Game' : ' · Custom'); });
+  ['pvDetails', 'edDetails'].forEach(id => {
+    const el = $('#' + id);
+    if (!el) return;
+    el.textContent = details || (!state ? 'Your activity is ready' : '');
+    el.hidden = !el.textContent;
+  });
+  ['pvState', 'edState'].forEach(id => {
+    const el = $('#' + id);
+    if (!el) return;
+    el.textContent = state;
+    el.hidden = !state;
+  });
+  ['pvType', 'edType'].forEach(id => { const el = $('#' + id); if (el) el.textContent = typeName; });
   ['pvArt', 'edArt'].forEach(id => {
     const im = $('#' + id);
     if (!im) return;
@@ -232,6 +257,15 @@ function updatePreview() {
     if (src) { if (im.getAttribute('src') !== src) im.setAttribute('src', src); im.alt = game; }
     else im.removeAttribute('src');
     im.onerror = () => { im.style.display = 'none'; };
+  });
+  ['pvSmall', 'edSmall'].forEach(id => {
+    const im = $('#' + id);
+    if (!im) return;
+    const src = isImageSrc(d.small) ? d.small.trim() : '';
+    im.hidden = !src;
+    if (src) { if (im.getAttribute('src') !== src) im.setAttribute('src', src); im.alt = state || details || game; }
+    else im.removeAttribute('src');
+    im.onerror = () => { im.hidden = true; };
   });
   ['pvButtons', 'edButtons'].forEach(id => {
     const el = $('#' + id);
