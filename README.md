@@ -105,8 +105,10 @@ With Redis configured, `local.js` does not embed the worker unless `EMBED_WORKER
 | `DISCORD_SCOPES` | no | OAuth scopes (default `identify sdk.social_layer_presence guilds.members.read`; must include `guilds.members.read`) |
 | `DISCORD_INVITE_URL` | no | Discord server invite shown on the verification gate (default `https://discord.gg/Pabs24KGAy`) |
 | `DISCORD_GUILD_ID` | no | Community server ID used for membership checks (default `1513487980390649987`) |
-| `DISCORD_VERIFY_CHANNEL_ID` | no | Verification channel linked/shown in the guide (default `1570691073070858310`) |
+| `DISCORD_VERIFY_CHANNEL_ID` | no | Verification channel linked in the guide (default `1570691073070858310`) |
+| `DISCORD_VERIFY_CHANNEL_NAME` | no | Verification channel label shown to users (default `✅・tools-verification`) |
 | `DISCORD_VERIFY_ROLE_ID` | no | Role that must be present on the member (default `1513487980642439342`) |
+| `DISCORD_VERIFY_ROLE_NAME` | no | Verified role label shown to users (default `@RPC users`) |
 | `VERIFY_CACHE_MS` | no | How long a verification lookup is cached in memory (default `60000`) |
 | `VERIFY_DISABLED` | no | Set `1` to disable the verification gate (local development only; default off) |
 | `PUBLIC_URL` | production | Public base URL, e.g. `https://rpc.example.com`; used to build the redirect URI and cookies |

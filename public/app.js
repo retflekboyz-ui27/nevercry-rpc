@@ -101,8 +101,8 @@ function applyVerificationUi() {
   if (guideEl) guideEl.hidden = verified;
   if (guide.inviteUrl) { const a = $('#verifyJoin'); if (a) a.href = guide.inviteUrl; }
   if (guide.channelUrl) { const a = $('#verifyChannel'); if (a) a.href = guide.channelUrl; }
-  if (guide.channelId) { const el = $('#verifyChannelId'); if (el) el.textContent = guide.channelId; }
-  if (guide.roleId) { const el = $('#verifyRoleId'); if (el) el.textContent = guide.roleId; }
+  if (guide.channelName) { const el = $('#verifyChannelName'); if (el) el.textContent = guide.channelName; }
+  if (guide.roleName) { const el = $('#verifyRoleName'); if (el) el.textContent = guide.roleName; }
   const checkBtn = $('#verifyCheck');
   const relogin = $('#verifyRelogin');
   if (checkBtn) checkBtn.hidden = needsAuth;

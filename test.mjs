@@ -152,9 +152,13 @@ test('config exposes verification server, channel and role defaults', () => {
   assert.equal(c.verify.enabled, true);
   assert.equal(c.verify.guildId, '1513487980390649987');
   assert.equal(c.verify.channelId, '1570691073070858310');
+  assert.equal(c.verify.channelName, '✅・tools-verification');
   assert.equal(c.verify.roleId, '1513487980642439342');
+  assert.equal(c.verify.roleName, '@RPC users');
   assert.equal(c.verify.inviteUrl, 'https://discord.gg/Pabs24KGAy');
   const guide = verificationGuide(c);
+  assert.equal(guide.channelName, '✅・tools-verification');
+  assert.equal(guide.roleName, '@RPC users');
   assert.equal(guide.channelUrl, 'https://discord.com/channels/1513487980390649987/1570691073070858310');
   assert.equal(getConfig({ VERIFY_DISABLED: '1' }).verify.enabled, false);
 });
