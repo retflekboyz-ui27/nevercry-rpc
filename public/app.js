@@ -19,6 +19,15 @@ async function api(path, body, allow401 = false) {
   });
   let j;
   try { j = await r.json(); } catch { j = { error: 'Unexpected server response' }; }
+  if (r.status === 403 && j.code === 'verification_required') {
+    if (ME && j.verification) {
+      ME.verification = j.verification;
+      ME.verified = !!j.verification.verified;
+      applyVerificationUi();
+    }
+    page('live', true);
+    throw Error(j.error || 'Verifikasi akun diperlukan.');
+  }
   if (r.status === 401 && !allow401) {
     if (!api.busy) {
       api.busy = true;
@@ -60,14 +69,68 @@ function toast(t) {
   toast.t = setTimeout(() => x.classList.remove('show'), 2600);
 }
 
-function page(name) {
+function isVerified() {
+  return !!(ME && ME.verification && ME.verification.verified);
+}
+
+function applyVerificationUi() {
+  const v = (ME && ME.verification) || {};
+  const verified = !!v.verified;
+  const guide = v.guide || {};
+  const live = $('#page-live');
+  if (live) live.classList.toggle('verify-locked', !verified);
+  const panel = $('#verifyPanel');
+  if (panel) panel.classList.toggle('verified', verified);
+  const badgeText = $('#verifyBadgeText');
+  const badgeDot = $('#verifyDot');
+  const title = $('#verifyTitle');
+  const sub = $('#verifySub');
+  const needsAuth = !verified && !!v.needsAuth;
+  if (verified) {
+    if (badgeText) badgeText.textContent = 'Terverifikasi';
+    if (badgeDot) badgeDot.classList.add('on');
+    if (title) title.textContent = 'Akun terverifikasi';
+    if (sub) sub.textContent = 'Akses dashboard aktif. Kamu sudah join server dan memiliki role terverifikasi.';
+  } else {
+    if (badgeText) badgeText.textContent = needsAuth ? 'Perlu izin' : 'Belum terverifikasi';
+    if (badgeDot) badgeDot.classList.remove('on');
+    if (title) title.textContent = 'Verifikasi akun';
+    if (sub) sub.textContent = 'Dashboard terkunci sampai kamu join server Discord, verifikasi di channel verifikasi, dan mendapatkan role terverifikasi.';
+  }
+  const guideEl = $('#verifyGuide');
+  if (guideEl) guideEl.hidden = verified;
+  if (guide.inviteUrl) { const a = $('#verifyJoin'); if (a) a.href = guide.inviteUrl; }
+  if (guide.channelUrl) { const a = $('#verifyChannel'); if (a) a.href = guide.channelUrl; }
+  if (guide.channelId) { const el = $('#verifyChannelId'); if (el) el.textContent = guide.channelId; }
+  if (guide.roleId) { const el = $('#verifyRoleId'); if (el) el.textContent = guide.roleId; }
+  const checkBtn = $('#verifyCheck');
+  const relogin = $('#verifyRelogin');
+  if (checkBtn) checkBtn.hidden = needsAuth;
+  if (relogin) relogin.hidden = !needsAuth;
+  const note = $('#verifyNote');
+  if (note) {
+    if (verified) note.textContent = '';
+    else if (needsAuth) note.textContent = 'Sesi Discord kamu belum memberi izin untuk mengecek server. Tekan Hubungkan ulang Discord, setujui izinnya, lalu ikuti langkah verifikasi di atas.';
+    else if (v.error) note.textContent = 'Pemeriksaan verifikasi gagal: ' + v.error + '. Coba tekan Cek verifikasi lagi.';
+    else if (v.inGuild && !v.hasRole) note.textContent = 'Kamu sudah di server, tetapi role terverifikasi belum terdeteksi. Selesaikan verifikasi di channel verifikasi lalu tekan Cek verifikasi.';
+    else note.textContent = 'Setelah join server, verifikasi di channel, dan mendapatkan role, tekan Cek verifikasi.';
+  }
+  const access = $('#accessState');
+  if (access) access.textContent = verified ? 'Terverifikasi — akses aktif' : (needsAuth ? 'Perlu hubungkan ulang Discord' : 'Belum terverifikasi');
+}
+
+function page(name, force) {
+  if (!force && ME && ME.user && name !== 'live' && !isVerified()) {
+    toast('Verifikasi akun dulu di halaman Live.');
+    name = 'live';
+  }
   $$('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
   const titles = { live: 'Live Overview', studio: 'Presence Studio', preset: 'Preset', automate: 'Automations' };
   $('#pageTitle').textContent = titles[name] || 'Live Overview';
   $('#crumb').textContent = 'CONTROL CENTER / ' + name.toUpperCase();
-  if (name === 'preset') renderPresets();
-  if (name === 'automate') renderAutoTemplates();
+  if (name === 'preset' && isVerified()) renderPresets();
+  if (name === 'automate' && isVerified()) renderAutoTemplates();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -316,6 +379,8 @@ async function refresh() {
     $('#sideAvatar').src = ME.user.avatar || '';
     $('#menuSupport').href = ME.links?.support || '#';
     $('#menuSupport').style.display = ME.links?.support ? 'flex' : 'none';
+    applyVerificationUi();
+    if (!isVerified() && !$('#page-live').classList.contains('active')) page('live', true);
     $('#accountState').textContent = ME.user.name + ' · authenticated';
     $('#headStatus').textContent = ME.active ? 'Presence active' : 'Connected';
     $('#headDot').classList.toggle('on', !!ME.active);
@@ -333,18 +398,19 @@ async function refresh() {
       ? 'Your RPC is currently running on your Discord account. It stays active when you leave this website. Use the switch or Stop RPC to turn it off.'
       : (pendingActivation ? 'Setup is waiting. Choose your activity and press Save & Push RPC to activate it.'
         : 'No RPC is running. Turn the switch on to configure and publish a new activity.');
-    $('#accessState').textContent = 'Open — no verification required';
     if (!formInitialized) { cfgToForm(); formInitialized = true; }
-    if (!gamesLoaded) { gamesLoaded = true; loadGames(''); }
+    if (isVerified() && !gamesLoaded) { gamesLoaded = true; loadGames(''); }
     updatePreview();
-    if (GAME && gameInfoRequestedFor !== String(GAME.id)) {
+    if (isVerified() && GAME && gameInfoRequestedFor !== String(GAME.id)) {
       gameInfoRequestedFor = String(GAME.id);
       enrichGame(GAME).then(g => {
         if (GAME && String(GAME.id) === String(g.id)) { GAME.icon = artForGame(g); updatePreview(); }
       });
     }
-    renderPresets();
-    renderAutoTemplates();
+    if (isVerified()) {
+      renderPresets();
+      renderAutoTemplates();
+    }
     $('#footerLinks').innerHTML = [['Support', ME.links?.support], ['YouTube', ME.links?.youtube], ['GitHub', ME.links?.github]]
       .filter(x => x[1])
       .map(x => '<a style="margin-left:13px" href="' + esc(x[1]) + '" target="_blank">' + x[0] + ' ↗</a>')

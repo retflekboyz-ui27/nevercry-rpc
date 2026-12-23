@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Nevercry Studio — custom Discord Rich Presence studio (no server/channel verification)",
+  "description": "Nevercry Studio — custom Discord Rich Presence studio with Discord server verification",
   "scripts": {
     "start": "node local.js",
     "worker": "node worker.js",

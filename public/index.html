@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050505">
-<meta name="description" content="Nevercry Studio — build a custom Discord Rich Presence without server or channel verification.">
+<meta name="description" content="Nevercry Studio — join the Discord community, verify your access, and build a custom Discord Rich Presence.">
 <title>Nevercry Studio — Custom Discord RPC</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css">
@@ -39,7 +39,7 @@
 <div>
 <div class="eyebrow"><span class="dot"></span> THE NEXT LEVEL OF DISCORD PRESENCE</div>
 <h1>Your presence.<br><span class="gradient">Your identity.</span></h1>
-<p class="hero-copy">Build a Discord Rich Presence that actually feels like you. Customize your activity, showcase your world, and make every detail count — no server or channel verification required.</p>
+<p class="hero-copy">Build a Discord Rich Presence that actually feels like you. Join the Nevercry community, verify your access, and make every detail count.</p>
 <div class="actions">
 <a class="primary" id="heroLogin" href="/login">Login with Discord ↗</a>
 </div>
@@ -100,7 +100,7 @@
 <div class="feature reveal"><div class="feature-icon">⌘</div><h3>Automation</h3><p>Rotate automation templates or let your presence switch off automatically on a schedule.</p></div>
 <div class="feature reveal"><div class="feature-icon">◎</div><h3>Multiple Profiles</h3><p>Keep different presence configurations ready for different moments.</p></div>
 <div class="feature reveal"><div class="feature-icon">⌁</div><h3>Account Controls</h3><p>Export, import, reset or wipe your saved settings at any time.</p></div>
-<div class="feature reveal"><div class="feature-icon">⚙</div><h3>Open Access</h3><p>Login with Discord and start building. No server or channel verification gate.</p></div>
+<div class="feature reveal"><div class="feature-icon">✓</div><h3>Community Access</h3><p>Join our Discord server, verify in the verification channel, and claim your verified role to unlock the studio.</p></div>
 </div>
 </section>
 
@@ -108,15 +108,15 @@
 <div class="section-head reveal"><div class="kicker">GET STARTED</div><h2>Three steps. <span class="gradient">One identity.</span></h2><p>Your presence should be yours. Getting started takes less than a minute.</p></div>
 <div class="steps">
 <div class="step reveal"><div class="step-num">01</div><h3>Login with Discord</h3><p>Connect your account through Discord's secure OAuth authorization flow.</p></div>
-<div class="step reveal"><div class="step-num">02</div><h3>Make it yours</h3><p>Open the studio and customize your activity, images, text and details.</p></div>
-<div class="step reveal"><div class="step-num">03</div><h3>Bring it to life</h3><p>Press Save &amp; Push and your activity appears on Discord, even when this page is closed.</p></div>
+<div class="step reveal"><div class="step-num">02</div><h3>Join &amp; verify</h3><p>Join our Discord server, verify in the verification channel, and get the verified role to unlock the dashboard.</p></div>
+<div class="step reveal"><div class="step-num">03</div><h3>Bring it to life</h3><p>Open the studio, customize your activity, and press Save &amp; Push so it stays live on Discord.</p></div>
 </div>
 </section>
 
 <div class="cta reveal" id="studio">
 <div class="kicker">YOUR PRESENCE STARTS HERE</div>
 <h2>Make your Discord <span class="gradient">stand out.</span></h2>
-<p>Login, create your RPC, and manage your presence from one workspace.</p>
+<p>Login, verify your access, create your RPC, and manage your presence from one workspace.</p>
 <div class="cta-actions">
 <a href="/login" class="primary" id="ctaLogin">Login with Discord ↗</a>
 </div>
@@ -176,6 +176,46 @@
     <button class="switch" id="presenceToggle" type="button" aria-label="Toggle live RPC" aria-pressed="false"></button>
   </div>
 
+  <section class="verify-panel" id="verifyPanel" aria-live="polite">
+    <div class="verify-head">
+      <div>
+        <div class="verify-kicker">AKSES DASHBOARD</div>
+        <h2 class="verify-title" id="verifyTitle">Verifikasi akun</h2>
+        <p class="verify-sub" id="verifySub">Selesaikan verifikasi server Discord untuk membuka semua fitur Nevercry Studio.</p>
+      </div>
+      <span class="pill verify-badge" id="verifyBadge"><i class="statusdot" id="verifyDot" aria-hidden="true"></i><span id="verifyBadgeText">Memeriksa…</span></span>
+    </div>
+    <div class="verify-guide" id="verifyGuide">
+      <ol class="verify-steps">
+        <li>
+          <div class="verify-step-body">
+            <b>Join server Discord</b>
+            <span>Masuk ke server komunitas Nevercry Studio terlebih dahulu.</span>
+            <a class="btn small primary" id="verifyJoin" href="https://discord.gg/Pabs24KGAy" target="_blank" rel="noopener">Join Discord Server ↗</a>
+          </div>
+        </li>
+        <li>
+          <div class="verify-step-body">
+            <b>Verifikasi di channel verifikasi</b>
+            <span>Buka channel verifikasi (<code id="verifyChannelId">1570691073070858310</code>) lalu ikuti petunjuk verifikasi di sana.</span>
+            <a class="btn small" id="verifyChannel" href="https://discord.com/channels/1513487980390649987/1570691073070858310" target="_blank" rel="noopener">Buka channel verifikasi ↗</a>
+          </div>
+        </li>
+        <li>
+          <div class="verify-step-body">
+            <b>Ambil role terverifikasi</b>
+            <span>Pastikan akunmu sudah mendapatkan role terverifikasi (ID role <code id="verifyRoleId">1513487980642439342</code>).</span>
+          </div>
+        </li>
+      </ol>
+      <div class="verify-actions">
+        <button class="btn primary" id="verifyCheck" type="button">Cek verifikasi</button>
+        <a class="btn primary" id="verifyRelogin" href="/login" hidden>Hubungkan ulang Discord</a>
+      </div>
+      <p class="note" id="verifyNote">Setelah join server, verifikasi di channel, dan mendapatkan role, tekan Cek verifikasi.</p>
+    </div>
+  </section>
+
   <div class="dc" id="livePreviewCard" aria-label="Discord profile preview">
     <div class="banner"></div>
     <div class="who">
@@ -229,7 +269,7 @@
   <dl class="group">
     <div><dt>Akun Discord</dt><dd class="ok"><span id="accountState">Checking account…</span></dd></div>
     <div><dt>Presence engine</dt><dd class="dd-inline"><span class="statusdot" id="engineDot"></span><span id="engineState">Waiting for status</span></dd></div>
-    <div><dt>Akses</dt><dd class="ok"><span id="accessState">Open — no verification required</span></dd></div>
+    <div><dt>Akses</dt><dd class="ok"><span id="accessState">Memeriksa verifikasi…</span></dd></div>
   </dl>
 </section>
 

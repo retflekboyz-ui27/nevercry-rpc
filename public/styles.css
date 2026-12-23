@@ -2217,6 +2217,141 @@ dd.ok::before {
   stroke-linejoin: round;
 }
 
+/* ---------- Verification gate / status ---------- */
+
+#page-live.verify-locked > :not(#verifyPanel) {
+  display: none !important;
+}
+
+.verify-panel {
+  margin: 4px 0 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.verify-panel.verified {
+  padding: 18px 22px;
+}
+
+.verify-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.verify-head > div { min-width: 0; }
+
+.verify-kicker {
+  margin-bottom: 8px;
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.verify-title {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+}
+
+.verify-sub {
+  max-width: 560px;
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.verify-badge { flex: none; }
+
+.verify-guide {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.verify-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: verify-step;
+}
+
+.verify-steps > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel-2);
+  counter-increment: verify-step;
+}
+
+.verify-steps > li::before {
+  content: counter(verify-step);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.verify-step-body { flex: 1; min-width: 0; }
+
+.verify-step-body b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.verify-step-body span {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.verify-step-body code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.verify-step-body .btn { margin-top: 10px; }
+
+.verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.verify-actions .btn { min-width: 150px; }
+
+.verify-panel .note { padding-left: 0; padding-right: 0; }
+
 /* ============================================================
    Scroll reveal (CSS scroll-driven, fade + rise only on scroll)
    ============================================================ */
@@ -2314,6 +2449,11 @@ dd.ok::before {
   .avatar { width: 26px; height: 26px; }
   .editor-section .fieldgrid { grid-template-columns: 1fr; }
   .status h1 { font-size: 30px; }
+  .verify-panel,
+  .verify-panel.verified { padding: 16px; border-radius: 16px; }
+  .verify-title { font-size: 24px; }
+  .verify-actions { display: grid; grid-template-columns: 1fr; }
+  .verify-actions .btn { width: 100%; min-width: 0; }
   .studio-actions { left: 10px; right: 10px; }
   .studio-actions .btn { padding: 11px 7px; font-size: 11px; }
   .mobilebar { max-width: 380px; }

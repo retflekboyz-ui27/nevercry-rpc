@@ -430,6 +430,39 @@ $('#menuStudio').onclick = () => { $('#accountMenu').classList.remove('open'); p
 $('#menuAutomation').onclick = () => { $('#accountMenu').classList.remove('open'); page('automate'); };
 $('#refresh').onclick = () => refresh();
 
+const verifyCheckBtn = $('#verifyCheck');
+if (verifyCheckBtn) verifyCheckBtn.onclick = async () => {
+  if (verifyCheckBtn.disabled) return;
+  const oldText = verifyCheckBtn.textContent;
+  verifyCheckBtn.disabled = true;
+  verifyCheckBtn.textContent = 'Memeriksa…';
+  try {
+    const j = await api('verify', {});
+    if (ME) {
+      ME.verification = j.verification;
+      ME.verified = !!j.verified;
+      applyVerificationUi();
+    }
+    if (j.verified) {
+      toast('Akun terverifikasi — akses dibuka');
+      await refresh();
+    } else if (j.verification?.needsAuth) {
+      toast('Hubungkan ulang Discord untuk memberi izin verifikasi.');
+    } else if (j.verification?.inGuild && !j.verification?.hasRole) {
+      toast('Role terverifikasi belum terdeteksi. Selesaikan verifikasi di channel terlebih dahulu.');
+      await refresh();
+    } else {
+      toast('Kamu belum terverifikasi. Join server dan verifikasi di channel terlebih dahulu.');
+      await refresh();
+    }
+  } catch (e) {
+    toast(e.message || 'Gagal memeriksa verifikasi');
+  } finally {
+    verifyCheckBtn.disabled = false;
+    verifyCheckBtn.textContent = oldText;
+  }
+};
+
 $('#exportCfg').onclick = async () => {
   try {
     const j = await api('export');
@@ -485,7 +518,7 @@ $('#refreshArt').onclick = async () => {
   const err = new URLSearchParams(location.search).get('error');
   if (!err) return;
   const messages = {
-    invalid_scope: 'Discord menolak scope yang diminta (invalid_scope). Aktifkan Discord Social SDK untuk aplikasi kamu di Developer Portal (sidebar "Discord Social SDK" → Getting Started → Submit), lalu coba login lagi.',
+    invalid_scope: 'Discord menolak scope yang diminta (invalid_scope). Aktifkan Discord Social SDK untuk aplikasi kamu di Developer Portal (sidebar "Discord Social SDK" → Getting Started → Submit), dan pastikan DISCORD_SCOPES (jika diisi) menyertakan guilds.members.read, lalu coba login lagi.',
     not_configured: 'DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET belum diisi dengan benar di .env.',
     invalid_state: 'Sesi login kedaluwarsa. Silakan klik Login with Discord lagi.',
     login_failed: 'Login gagal saat menukar kode OAuth. Cek log server untuk detailnya.',

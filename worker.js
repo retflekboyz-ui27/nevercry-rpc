@@ -7,11 +7,13 @@ import { storeFromEnv, FileStore } from './lib/store.js';
 import { PresenceManager } from './lib/gateway.js';
 import { cleanCfg } from './lib/presence.js';
 import { ensureAccessToken } from './lib/oauth.js';
+import { createVerifier } from './lib/verify.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const newId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-export function createWorker({ store, config, log = (...a) => console.log(new Date().toISOString(), ...a) }) {
+export function createWorker({ store, config, log = (...a) => console.log(new Date().toISOString(), ...a), verifier: providedVerifier }) {
+  const verifier = providedVerifier || createVerifier({ config, log });
   const failures = new Map(); // userId -> { reqId, count, until }
 
   async function workerToken(user) {
@@ -21,6 +23,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
         if (!cur) return null;
         cur.accessToken = user.accessToken;
         if (user.refreshToken) cur.refreshToken = user.refreshToken;
+        if (user.scopes !== undefined) cur.scopes = user.scopes;
         cur.tokenExpiresAt = user.tokenExpiresAt;
         return cur;
       });
@@ -60,6 +63,32 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
     let user = inputUser;
     const uid = user.id;
     let cfg = user.cfg || {};
+
+    // Verification gate: only verified guild members may keep or start presence.
+    const wantsPresence = !!(cfg.presence || user.gatewayActive || pm.isActive(uid) || (user.reqId && user.reqId !== (user.ackedReqId || '')));
+    if (config.verify && config.verify.enabled !== false && wantsPresence) {
+      try { await workerToken(user); } catch (e) { log(`token refresh failed user=${uid}: ${e.message}`); }
+      const check = await verifier.check(user);
+      if (!check.verified) {
+        log(`verification required, stopping user=${uid}`);
+        await clearUser(user);
+        const pendingReq = user.reqId || '';
+        const pending = !!pendingReq && pendingReq !== (user.ackedReqId || '');
+        await store.updateUser(uid, cur => {
+          if (!cur) return null;
+          cur.cfg = { ...(cur.cfg || {}), presence: false };
+          cur.gatewayActive = false;
+          if (pending) {
+            cur.ackedReqId = pendingReq;
+            cur.ackedAt = Date.now();
+            cur.ackedOk = false;
+            cur.ackError = 'Verification required';
+          }
+          return cur;
+        });
+        return pending;
+      }
+    }
 
     // Sleep timer
     if (cfg.presence && cfg.sleepHours > 0 && user.activatedAt && now - user.activatedAt > cfg.sleepHours * 3600 * 1000) {

@@ -1,6 +1,6 @@
 # Nevercry Studio
 
-Custom Discord Rich Presence studio: login with Discord, build an activity, and keep it live even when the tab is closed. No server or channel verification gate.
+Custom Discord Rich Presence studio: login with Discord, verify your membership in the Nevercry Studio community server, build an activity, and keep it live even when the tab is closed.
 
 Zero dependencies. Node.js >= 22 (uses native `fetch` and `WebSocket`).
 
@@ -20,7 +20,7 @@ npm test              # unit tests for config/presence building
 3. **OAuth2**:
    - Add redirect URI: `http://localhost:3000/auth/callback` (or `${PUBLIC_URL}/auth/callback` in production).
    - Copy the Client ID and Client Secret into `.env`.
-   - The app requests scopes `identify` and `sdk.social_layer_presence`.
+   - The app requests scopes `identify`, `sdk.social_layer_presence` and `guilds.members.read`. The last scope lets the dashboard check whether the logged-in user is in the Discord server and has the verified role. Leave `DISCORD_SCOPES` unset (or include `guilds.members.read` if you override it), otherwise verification cannot work.
 4. Copy the application **ID** into `DISCORD_CLIENT_ID` as well; it is used as the RPC `application_id`.
 5. Under **Rich Presence / Art Assets** you may upload assets, but this project uses external image URLs, which are registered automatically via the `external-assets` API. Images uploaded directly in the studio are stored behind `/media/<id>` and served from the app's public URL.
 
@@ -47,7 +47,7 @@ Cocok kalau panel Pterodactyl tidak punya custom domain/HTTPS: Vercel memberi UR
    # PORT / SERVER_PORT ikut allocation panel (contoh 2069)
    PROXY_SECRET=<string-random-panjang>
    ```
-   Start server; cek console muncul `Nevercry Studio listening on port ... (file store, embedded worker)`.
+   Pastikan environment panel tidak meng-override `DISCORD_SCOPES` dengan scope lama tanpa `guilds.members.read`; hapus variable itu atau isi `identify sdk.social_layer_presence guilds.members.read`. Start server; cek console muncul `Nevercry Studio listening on port ... (file store, embedded worker)`.
 2. **Vercel** — deploy folder ini. Di Project → Settings → Environment Variables isi hanya:
    - `BACKEND_URL` = `http://eu-es-01.decibelnodes.xyz:2069` (alamat allocation panel, tanpa slash di akhir)
    - `PROXY_SECRET` = sama dengan di `.env` panel
@@ -102,7 +102,13 @@ With Redis configured, `local.js` does not embed the worker unless `EMBED_WORKER
 | --- | --- | --- |
 | `DISCORD_CLIENT_ID` | yes | OAuth client ID / RPC application ID |
 | `DISCORD_CLIENT_SECRET` | yes | OAuth client secret |
-| `DISCORD_SCOPES` | no | OAuth scopes (default `identify sdk.social_layer_presence`) |
+| `DISCORD_SCOPES` | no | OAuth scopes (default `identify sdk.social_layer_presence guilds.members.read`; must include `guilds.members.read`) |
+| `DISCORD_INVITE_URL` | no | Discord server invite shown on the verification gate (default `https://discord.gg/Pabs24KGAy`) |
+| `DISCORD_GUILD_ID` | no | Community server ID used for membership checks (default `1513487980390649987`) |
+| `DISCORD_VERIFY_CHANNEL_ID` | no | Verification channel linked/shown in the guide (default `1570691073070858310`) |
+| `DISCORD_VERIFY_ROLE_ID` | no | Role that must be present on the member (default `1513487980642439342`) |
+| `VERIFY_CACHE_MS` | no | How long a verification lookup is cached in memory (default `60000`) |
+| `VERIFY_DISABLED` | no | Set `1` to disable the verification gate (local development only; default off) |
 | `PUBLIC_URL` | production | Public base URL, e.g. `https://rpc.example.com`; used to build the redirect URI and cookies |
 | `UPSTASH_REDIS_REST_URL` | Vercel + worker | Upstash Redis REST URL (shared state) |
 | `UPSTASH_REDIS_REST_TOKEN` | Vercel + worker | Upstash Redis REST token |
@@ -120,7 +126,8 @@ Without client credentials the site still starts, but login is disabled (redirec
 
 ## How it works
 
-- **Auth**: Discord OAuth2 (`identify sdk.social_layer_presence`), HttpOnly session cookie `nc_sid`. Any Discord account gets dashboard access immediately. Sessions and OAuth states are stored server-side in the store (Redis or JSON file).
+- **Auth**: Discord OAuth2 (`identify sdk.social_layer_presence guilds.members.read`), HttpOnly session cookie `nc_sid`. Any Discord account can log in, but the dashboard stays locked on the Live page until verification passes. Sessions and OAuth states are stored server-side in the store (Redis or JSON file).
+- **Verification gate**: the Live page shows the server invite, verification channel, required role and a "Cek verifikasi" button. The backend reads `GET /users/@me/guilds/{guildId}/member` with the user's OAuth token and requires role `DISCORD_VERIFY_ROLE_ID`. `/api/me` and `/api/verify` stay available; every other API route (presence, config, presets, automation, media uploads, game search) returns `403 verification_required` until verified. The worker also checks the role and stops presence if an account is not verified. Users with an older session token (missing `guilds.members.read`) are prompted to reconnect Discord once; after the role is removed, access closes again within the cache window.
 - **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token.
 - **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets. Studio uploads are compressed client-side, stored via the store (`data/media/` or Redis), and exposed as public `/media/<id>` URLs so Discord can fetch them.
 - **Presets**: saved presets are shared across logged-in users through `GET /api/presets?q=...`; another user's preset can be loaded (`useGlobal`) but cannot be copied/re-saved, keeping the public list free of duplicates.

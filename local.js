@@ -4,15 +4,17 @@ import http from 'node:http';
 import { loadEnvFile, getConfig } from './lib/config.js';
 import { storeFromEnv, FileStore } from './lib/store.js';
 import { createApp } from './lib/app.js';
+import { createVerifier } from './lib/verify.js';
 import { startWorker } from './worker.js';
 
 loadEnvFile();
 const config = getConfig();
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const store = storeFromEnv();
-const app = createApp({ store, config, log });
+const verifier = createVerifier({ config, log });
+const app = createApp({ store, config, log, verifier });
 const embedWorker = process.env.EMBED_WORKER ? process.env.EMBED_WORKER !== '0' : store instanceof FileStore;
-const worker = embedWorker ? startWorker({ store, config, log }) : null;
+const worker = embedWorker ? startWorker({ store, config, log, verifier }) : null;
 
 const server = http.createServer((req, res) => app.handle(req, res));
 

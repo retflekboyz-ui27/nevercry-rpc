@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_CFG, cleanCfg, cleanCard, buildActivity } from './lib/presence.js';
+import { getConfig } from './lib/config.js';
+import { DEFAULT_SCOPE } from './lib/oauth.js';
+import { createVerifier, verificationGuide } from './lib/verify.js';
 
 let passed = 0;
-function test(name, fn) {
-  try { fn(); passed++; console.log('ok   ' + name); }
-  catch (e) { console.error('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; }
-}
+const tests = [];
+function test(name, fn) { tests.push([name, fn]); }
 
 test('cleanCfg fills defaults', () => {
   const c = cleanCfg({});
@@ -138,5 +139,121 @@ test('buildActivity maps device to platform', async () => {
   assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'PlayStation 5' }, { appId: '42' })).platform, 'ps5');
   assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'Whatever' }, { appId: '42' })).platform, 'desktop');
 });
+
+test('default OAuth scope includes guild membership read', () => {
+  const scopes = DEFAULT_SCOPE.split(/\s+/);
+  assert.ok(scopes.includes('identify'));
+  assert.ok(scopes.includes('sdk.social_layer_presence'));
+  assert.ok(scopes.includes('guilds.members.read'));
+});
+
+test('config exposes verification server, channel and role defaults', () => {
+  const c = getConfig({});
+  assert.equal(c.verify.enabled, true);
+  assert.equal(c.verify.guildId, '1513487980390649987');
+  assert.equal(c.verify.channelId, '1570691073070858310');
+  assert.equal(c.verify.roleId, '1513487980642439342');
+  assert.equal(c.verify.inviteUrl, 'https://discord.gg/Pabs24KGAy');
+  const guide = verificationGuide(c);
+  assert.equal(guide.channelUrl, 'https://discord.com/channels/1513487980390649987/1570691073070858310');
+  assert.equal(getConfig({ VERIFY_DISABLED: '1' }).verify.enabled, false);
+});
+
+const verifyConfig = {
+  verify: {
+    enabled: true,
+    guildId: 'g1',
+    channelId: 'c1',
+    roleId: 'r1',
+    inviteUrl: 'https://discord.gg/test',
+    cacheMs: 60000
+  }
+};
+const verifyUser = id => ({ id, accessToken: 'tok', scopes: 'identify guilds.members.read' });
+
+test('verifier requires guilds.members.read scope', async () => {
+  let calls = 0;
+  const v = createVerifier({
+    config: verifyConfig,
+    fetchImpl: async () => { calls++; return new Response('{}', { status: 200 }); }
+  });
+  const state = await v.check({ id: '1', accessToken: 'tok', scopes: 'identify' });
+  assert.equal(state.verified, false);
+  assert.equal(state.needsAuth, true);
+  assert.equal(state.reason, 'scope');
+  assert.equal(calls, 0);
+  assert.equal(state.guide.roleId, 'r1');
+});
+
+test('verifier rejects users outside the guild (404)', async () => {
+  const v = createVerifier({
+    config: verifyConfig,
+    fetchImpl: async () => new Response('{"message":"Unknown Guild"}', { status: 404 })
+  });
+  const state = await v.check(verifyUser('2'));
+  assert.equal(state.inGuild, false);
+  assert.equal(state.hasRole, false);
+  assert.equal(state.verified, false);
+  assert.equal(state.needsAuth, false);
+});
+
+test('verifier requires the configured role', async () => {
+  const v = createVerifier({
+    config: verifyConfig,
+    fetchImpl: async () => new Response(JSON.stringify({ roles: ['other-role'] }), { status: 200 })
+  });
+  const state = await v.check(verifyUser('3'));
+  assert.equal(state.inGuild, true);
+  assert.equal(state.hasRole, false);
+  assert.equal(state.verified, false);
+});
+
+test('verifier accepts the verified role and caches the lookup', async () => {
+  let calls = 0;
+  let now = 1000;
+  const v = createVerifier({
+    config: verifyConfig,
+    now: () => now,
+    fetchImpl: async () => { calls++; return new Response(JSON.stringify({ roles: ['r1'] }), { status: 200 }); }
+  });
+  assert.equal((await v.check(verifyUser('4'))).verified, true);
+  assert.equal((await v.check(verifyUser('4'))).verified, true);
+  assert.equal(calls, 1);
+  now += 61000;
+  await v.check(verifyUser('4'));
+  assert.equal(calls, 2);
+  await v.check(verifyUser('4'), { force: true });
+  assert.equal(calls, 3);
+});
+
+test('verifier asks for reconnect on 403 and fails closed on network errors', async () => {
+  const v403 = createVerifier({
+    config: verifyConfig,
+    fetchImpl: async () => new Response('{}', { status: 403 })
+  });
+  const s403 = await v403.check(verifyUser('5'));
+  assert.equal(s403.needsAuth, true);
+  assert.equal(s403.verified, false);
+
+  const vErr = createVerifier({
+    config: verifyConfig,
+    fetchImpl: async () => { throw new Error('offline'); }
+  });
+  const sErr = await vErr.check(verifyUser('6'));
+  assert.equal(sErr.verified, false);
+  assert.equal(sErr.reason, 'unavailable');
+});
+
+test('verifier can be disabled with VERIFY_DISABLED', async () => {
+  const v = createVerifier({ config: { verify: { enabled: false, cacheMs: 0 } } });
+  const state = await v.check({ id: '7', accessToken: 'tok' });
+  assert.equal(state.required, false);
+  assert.equal(state.verified, true);
+});
+
+for (const [name, fn] of tests) {
+  try { await fn(); passed++; console.log('ok   ' + name); }
+  catch (e) { console.error('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; }
+}
 
 console.log('\n' + passed + ' tests passed');
