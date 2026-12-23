@@ -40,10 +40,26 @@ test('cleanCfg sanitises game', () => {
   assert.deepEqual(g, { id: '123', name: 'Minecraft', icon: 'https://cdn.example/x.png' });
 });
 
-test('cleanCard strips presence flag', () => {
-  const card = cleanCard({ name: 'Hello', presence: true, details: 'd' });
+test('cleanCard strips presence flag and nested lists', () => {
+  const card = cleanCard({ name: 'Hello', presence: true, details: 'd', autoCards: [{ name: 'Nested' }] });
   assert.equal(card.name, 'Hello');
   assert.equal(card.presence, false);
+  assert.deepEqual(card.autoCards, []);
+});
+
+test('automation defaults off with separate empty templates list', () => {
+  const fresh = cleanCfg({});
+  assert.equal(fresh.rotOn, false);
+  assert.deepEqual(fresh.autoCards, []);
+  const legacyBase = { ...DEFAULT_CFG };
+  delete legacyBase.autoCards;
+  legacyBase.rotOn = true;
+  const migrated = cleanCfg({}, legacyBase);
+  assert.equal(migrated.rotOn, false);
+  assert.deepEqual(migrated.autoCards, []);
+  const custom = cleanCfg({ rotOn: true, autoCards: [{ name: 'A' }, { name: 'B' }] });
+  assert.equal(custom.rotOn, true);
+  assert.equal(custom.autoCards.length, 2);
 });
 
 test('cleanCard keeps preset media (custom images and inline game icon)', () => {

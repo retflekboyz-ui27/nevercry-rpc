@@ -67,6 +67,7 @@ function page(name) {
   $('#pageTitle').textContent = titles[name] || 'Live Overview';
   $('#crumb').textContent = 'CONTROL CENTER / ' + name.toUpperCase();
   if (name === 'preset') renderPresets();
+  if (name === 'automate') renderAutoTemplates();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -343,6 +344,7 @@ async function refresh() {
       });
     }
     renderPresets();
+    renderAutoTemplates();
     $('#footerLinks').innerHTML = [['Support', ME.links?.support], ['YouTube', ME.links?.youtube], ['GitHub', ME.links?.github]]
       .filter(x => x[1])
       .map(x => '<a style="margin-left:13px" href="' + esc(x[1]) + '" target="_blank">' + x[0] + ' ↗</a>')

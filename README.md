@@ -123,8 +123,8 @@ Without client credentials the site still starts, but login is disabled (redirec
 - **Auth**: Discord OAuth2 (`identify sdk.social_layer_presence`), HttpOnly session cookie `nc_sid`. Any Discord account gets dashboard access immediately. Sessions and OAuth states are stored server-side in the store (Redis or JSON file).
 - **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token.
 - **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets. Studio uploads are compressed client-side, stored via the store (`data/media/` or Redis), and exposed as public `/media/<id>` URLs so Discord can fetch them.
-- **Presets**: saved presets are public across logged-in users through `GET /api/presets?q=...`; another user's preset can be loaded (`useGlobal`) or copied (`copy`) while keeping its image media.
-- **Automation**: the worker checks preset rotation and the sleep timer on every poll.
+- **Presets**: saved presets are shared across logged-in users through `GET /api/presets?q=...`; another user's preset can be loaded (`useGlobal`) but cannot be copied/re-saved, keeping the public list free of duplicates.
+- **Automation**: the worker checks template rotation (`autoCards`, managed separately from shared presets in the Automate tab) and the sleep timer on every poll. Rotation defaults off.
 - **Storage**: Upstash Redis (REST) in Vercel+worker mode, or `data/db.json` locally; 7-day cache of Discord's detectable game list. Uploaded images live in `data/media/` locally or Redis keys under the same prefix.
 
 ## Notes

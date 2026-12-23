@@ -97,7 +97,7 @@
 <div class="features">
 <div class="feature reveal"><div class="feature-icon">✦</div><h3>Rich Presence Studio</h3><p>Customize activity details, state, images, buttons, party size and timestamps.</p></div>
 <div class="feature reveal"><div class="feature-icon">◈</div><h3>Live Preview</h3><p>See how your Discord activity looks while you build your setup.</p></div>
-<div class="feature reveal"><div class="feature-icon">⌘</div><h3>Automation</h3><p>Rotate presets or let your presence switch off automatically on a schedule.</p></div>
+<div class="feature reveal"><div class="feature-icon">⌘</div><h3>Automation</h3><p>Rotate automation templates or let your presence switch off automatically on a schedule.</p></div>
 <div class="feature reveal"><div class="feature-icon">◎</div><h3>Multiple Profiles</h3><p>Keep different presence configurations ready for different moments.</p></div>
 <div class="feature reveal"><div class="feature-icon">⌁</div><h3>Account Controls</h3><p>Export, import, reset or wipe your saved settings at any time.</p></div>
 <div class="feature reveal"><div class="feature-icon">⚙</div><h3>Open Access</h3><p>Login with Discord and start building. No server or channel verification gate.</p></div>
@@ -370,9 +370,9 @@
   <div class="status">
     <div>
       <h1>Preset</h1>
-      <p class="status-sub">Cari dan pakai preset aktivitas yang disimpan oleh semua pengguna.</p>
+      <p class="status-sub">Kumpulan konfigurasi yang disimpan dan dibagikan pengguna. Pakai preset untuk memuat setelannya.</p>
     </div>
-    <button class="btn small" id="addPreset" type="button">＋ Simpan saat ini</button>
+    <button class="btn small" id="addPreset" type="button">＋ Simpan &amp; bagikan</button>
   </div>
   <div class="preset-toolbar">
     <input id="presetSearch" type="search" placeholder="Cari preset, game, atau kreator…" autocomplete="off" aria-label="Cari preset">
@@ -390,7 +390,7 @@
   </div>
   <div class="card automation-card">
     <div class="toggle">
-      <div><b class="toggle-title">Enable activity rotation</b><div class="tiny muted">Cycle through your saved presence cards</div></div>
+      <div><b class="toggle-title">Enable activity rotation</b><div class="tiny muted">Cycle through your automation templates below (not shared presets)</div></div>
       <button class="switch" id="rotSwitch" type="button" aria-label="Toggle rotation" aria-pressed="false"></button>
     </div>
     <div class="field field-gap">
@@ -405,7 +405,15 @@
       <button class="btn primary" id="saveAuto" type="button">Simpan automation</button>
     </div>
   </div>
-  <p class="note">Account, activity and data controls are available from your profile menu in the top-right corner.</p>
+  <div class="auto-head">
+    <div>
+      <h2 class="section-title">Template automation</h2>
+      <p class="status-sub">Template khusus rotasi automation, terpisah dari tab Preset. Minimal 2 template agar rotasi berjalan.</p>
+    </div>
+    <button class="btn small" id="addAutoTemplate" type="button">＋ Tambah setelan ini</button>
+  </div>
+  <div id="autoList" class="savedlist"><div class="empty">Memuat template…</div></div>
+  <p class="note">Rotasi memakai Template automation sesuai setelanmu, bukan preset yang dibagikan. Account, activity and data controls are available from your profile menu in the top-right corner.</p>
 </section>
 
 <footer class="app-footer"><span>NEVERCRY STUDIO · DEVELOPED BY <b>NEVERCRY</b></span><span id="footerLinks"></span></footer>

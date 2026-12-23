@@ -74,19 +74,25 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
       return true;
     }
 
-    // Rotation
-    if (cfg.presence && cfg.rotOn && Array.isArray(cfg.cards) && cfg.cards.length > 1) {
+    // Rotation (uses automation templates, separate from shared presets)
+    if (cfg.presence && cfg.rotOn && Array.isArray(cfg.autoCards) && cfg.autoCards.length > 1) {
       const last = user.lastRotateAt || user.activatedAt || now;
       if (now - last >= (cfg.rotSec || 60) * 1000) {
         const reqId = newId();
         const updated = await store.updateUser(uid, cur => {
           if (!cur || !cur.cfg || !cur.cfg.presence) return cur;
           const c = cur.cfg;
-          const cards = Array.isArray(c.cards) ? c.cards : [];
-          if (cards.length < 2) return cur;
-          const idx = ((cur.rotationIndex || 0) + 1) % cards.length;
-          const merged = cleanCfg({ ...cards[idx], presence: true }, { ...c, cards: [] });
-          merged.cards = cards;
+          const auto = Array.isArray(c.autoCards) ? c.autoCards : [];
+          if (auto.length < 2) return cur;
+          const idx = ((cur.rotationIndex || 0) + 1) % auto.length;
+          const merged = cleanCfg({ ...auto[idx], presence: true }, {
+            ...c,
+            cards: Array.isArray(c.cards) ? c.cards : [],
+            autoCards: auto,
+            presence: true
+          });
+          merged.cards = Array.isArray(c.cards) ? c.cards : [];
+          merged.autoCards = auto;
           merged.rotOn = c.rotOn;
           merged.rotSec = c.rotSec;
           merged.sleepHours = c.sleepHours;

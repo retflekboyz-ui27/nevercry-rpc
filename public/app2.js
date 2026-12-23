@@ -105,9 +105,15 @@ $('#rotSwitch').onclick = () => setSwitch($('#rotSwitch'), !switchVal($('#rotSwi
 
 $('#saveAuto').onclick = async () => {
   try {
-    await api('cfg', { rotOn: switchVal($('#rotSwitch')), rotSec: +$('#rotSec').value || 60, sleepHours: +$('#sleepHours').value || 0 });
-    CFG = { ...CFG, rotOn: switchVal($('#rotSwitch')), rotSec: +$('#rotSec').value, sleepHours: +$('#sleepHours').value };
-    toast('Automation settings saved');
+    const rotOn = switchVal($('#rotSwitch'));
+    const rotSec = +$('#rotSec').value || 60;
+    const sleepHours = +$('#sleepHours').value || 0;
+    await api('cfg', { rotOn, rotSec, sleepHours });
+    CFG = { ...CFG, rotOn, rotSec, sleepHours };
+    const autoCount = Array.isArray(CFG.autoCards) ? CFG.autoCards.length : 0;
+    toast(rotOn && autoCount < 2
+      ? 'Automation disimpan — tambah minimal 2 template automation agar rotasi berjalan'
+      : 'Automation settings saved');
     refresh();
   } catch (e) { toast(e.message); }
 };
@@ -126,8 +132,11 @@ $('#addPreset').onclick = async () => {
 let presetRequestSeq = 0;
 let presetSearchTimer;
 
-function presetCardMarkup(item, idx) {
-  const c = item.card || {};
+const DOWNLOAD_ICON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>';
+const TRASH_ICON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3m-8 0l1 13h8l1-13M10 11v6M14 11v6"/></svg>';
+
+function presetPreviewMarkup(c) {
+  c = c || {};
   const game = c.game && c.game.name ? c.game : null;
   const title = game ? game.name : (c.name || 'Untitled presence');
   const details = c.details ? String(c.details) : '';
@@ -140,19 +149,10 @@ function presetCardMarkup(item, idx) {
     .filter(x => x[0] && String(x[0]).trim() && /^https?:\/\//i.test(x[1] || ''));
   const timing = previewTiming(c);
   const listening = Number(c.activity || 0) === 2;
-  const creatorName = item.creator?.name || 'Discord User';
-  const avatar = item.creator?.avatar && /^https?:\/\//i.test(item.creator.avatar)
-    ? '<img class="preset-avatar" src="' + esc(item.creator.avatar) + '" alt="" loading="lazy">'
-    : '<span class="preset-avatar preset-avatar-fallback" aria-hidden="true">' + esc(creatorName.slice(0, 1).toUpperCase() || '?') + '</span>';
   const timerLine = !listening && timing.visible
     ? '<span class="previewtimer" aria-label="' + esc(timing.label || timing.text) + '">' + TIMER_ICON_SVG + '<span>' + esc(timing.text) + '</span></span>'
     : '';
-  return '<article class="preset-card">'
-    + '<div class="preset-meta">' + avatar
-    + '<div class="preset-who"><b>' + esc(creatorName) + '</b><span>' + (item.mine ? 'Preset milikmu' : 'Kreator preset') + '</span></div>'
-    + (item.mine ? '<span class="pill preset-owner">Milikmu</span>' : '')
-    + '</div>'
-    + '<div class="preview preset-preview">'
+  return '<div class="preview preset-preview">'
     + '<div class="previewtop"><div class="previewtag">' + esc(typeName) + '</div></div>'
     + '<div class="previewbody"><div class="art">'
     + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '')
@@ -169,13 +169,47 @@ function presetCardMarkup(item, idx) {
         + '</div>'
       : '')
     + (buttons.length ? '<div class="previewbuttons">' + buttons.map(x => '<span>' + esc(String(x[0]).trim()) + '</span>').join('') + '</div>' : '')
-    + '</div>'
-    + '<div class="preset-actions">'
-    + '<button class="btn small primary" type="button" data-preset-use="' + idx + '">Pakai</button>'
+    + '</div>';
+}
+
+function presetActionsMarkup(item, idx) {
+  return '<div class="preset-actions">'
+    + '<button class="preset-use-btn" type="button" data-preset-use="' + idx + '" aria-label="Pakai preset">' + DOWNLOAD_ICON_SVG + '<span>Pakai</span></button>'
     + (item.mine
-      ? '<button class="btn small danger" type="button" data-preset-del="' + idx + '">Hapus</button>'
-      : '<button class="btn small" type="button" data-preset-copy="' + idx + '">＋ Simpan</button>')
-    + '</div></article>';
+      ? '<button class="preset-trash-btn" type="button" data-preset-del="' + idx + '" aria-label="Hapus preset" title="Hapus preset">' + TRASH_ICON_SVG + '</button>'
+      : '')
+    + '</div>';
+}
+
+function presetCardMarkup(item, idx) {
+  const c = item.card || {};
+  const creatorName = item.creator?.name || 'Discord User';
+  const avatar = item.creator?.avatar && /^https?:\/\//i.test(item.creator.avatar)
+    ? '<img class="preset-avatar" src="' + esc(item.creator.avatar) + '" alt="" loading="lazy">'
+    : '<span class="preset-avatar preset-avatar-fallback" aria-hidden="true">' + esc(creatorName.slice(0, 1).toUpperCase() || '?') + '</span>';
+  return '<article class="preset-card">'
+    + '<div class="preset-meta">' + avatar
+    + '<div class="preset-who"><b>' + esc(creatorName) + '</b><span>Kreator preset</span></div>'
+    + presetActionsMarkup(item, idx)
+    + '</div>'
+    + presetPreviewMarkup(c)
+    + '</article>';
+}
+
+function autoCardMarkup(card, idx) {
+  const c = card || {};
+  const game = c.game && c.game.name ? c.game : null;
+  const title = game ? game.name : (c.name || 'Untitled presence');
+  return '<article class="preset-card auto-card">'
+    + '<div class="preset-meta">'
+    + '<span class="preset-avatar preset-avatar-fallback auto-mark" aria-hidden="true">' + (idx + 1) + '</span>'
+    + '<div class="preset-who"><b>' + esc(title) + '</b><span>Template automation</span></div>'
+    + '<div class="preset-actions">'
+    + '<button class="preset-use-btn" type="button" data-auto-use="' + idx + '" aria-label="Pakai template">' + DOWNLOAD_ICON_SVG + '<span>Pakai</span></button>'
+    + '<button class="preset-trash-btn" type="button" data-auto-del="' + idx + '" aria-label="Hapus template" title="Hapus template">' + TRASH_ICON_SVG + '</button>'
+    + '</div></div>'
+    + presetPreviewMarkup(c)
+    + '</article>';
 }
 
 async function renderPresets() {
@@ -197,7 +231,7 @@ async function renderPresets() {
   if (!list.length) {
     listEl.innerHTML = '<div class="empty">' + (q
       ? 'Tidak ada preset yang cocok dengan pencarian.'
-      : 'Belum ada preset. Bangun aktivitas di Studio lalu tekan Simpan saat ini.') + '</div>';
+      : 'Belum ada preset. Bangun aktivitas di Studio lalu tekan Simpan & bagikan.') + '</div>';
     return;
   }
   listEl.innerHTML = list.map(presetCardMarkup).join('');
@@ -215,16 +249,6 @@ async function renderPresets() {
       page('studio');
     } catch (e) { toast(e.message); b.disabled = false; }
   });
-  $$('[data-preset-copy]').forEach(b => b.onclick = async () => {
-    const item = list[+b.dataset.presetCopy];
-    if (!item || b.disabled) return;
-    b.disabled = true;
-    try {
-      await api('cards', { action: 'copy', ownerId: item.ownerId, i: item.index });
-      toast('Preset disimpan ke daftarmu');
-      await refresh();
-    } catch (e) { toast(e.message); b.disabled = false; }
-  });
   $$('[data-preset-del]').forEach(b => b.onclick = async () => {
     const item = list[+b.dataset.presetDel];
     if (!item || b.disabled) return;
@@ -237,6 +261,50 @@ async function renderPresets() {
     } catch (e) { toast(e.message); b.disabled = false; }
   });
 }
+
+function renderAutoTemplates() {
+  const listEl = $('#autoList');
+  if (!listEl) return;
+  const cards = Array.isArray(CFG?.autoCards) ? CFG.autoCards : [];
+  if (!cards.length) {
+    listEl.innerHTML = '<div class="empty">Belum ada template automation. Atur aktivitas di Studio, lalu tekan Tambah setelan ini.</div>';
+    return;
+  }
+  listEl.innerHTML = cards.map(autoCardMarkup).join('');
+  $$('[data-auto-use]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.autoUse;
+    if (!Number.isInteger(i) || b.disabled) return;
+    b.disabled = true;
+    try {
+      await api('auto', { action: 'use', i });
+      toast('Template automation dimuat');
+      formInitialized = false;
+      await refresh();
+      page('studio');
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+  $$('[data-auto-del]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.autoDel;
+    if (!Number.isInteger(i) || b.disabled) return;
+    if (!confirm('Hapus template automation ini?')) return;
+    b.disabled = true;
+    try {
+      await api('auto', { action: 'del', i });
+      toast('Template automation dihapus');
+      await refresh();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
+
+const addAutoTemplateBtn = $('#addAutoTemplate');
+if (addAutoTemplateBtn) addAutoTemplateBtn.onclick = async () => {
+  try {
+    await saveCfg();
+    await api('auto', { action: 'add' });
+    toast('Template automation ditambahkan');
+    await refresh();
+  } catch (e) { toast(e.message); }
+};
 
 const presetSearchInput = $('#presetSearch');
 if (presetSearchInput) presetSearchInput.addEventListener('input', () => {
