@@ -146,6 +146,72 @@ function switchVal(el) { return el.dataset.on === '1'; }
 
 const TYPE_NAMES = { 0: 'Playing', 1: 'Streaming', 2: 'Listening to', 3: 'Watching', 5: 'Competing in' };
 
+const TAG_SVG = d => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + d + '"/></svg>';
+const TAG_ICONS = {
+  playstation: {
+    label: 'PlayStation',
+    svg: TAG_SVG('M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z')
+  },
+  xbox: {
+    label: 'Xbox',
+    svg: TAG_SVG('M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z')
+  },
+  quest: {
+    label: 'Meta Quest',
+    svg: TAG_SVG('M18.135 13.949c-.319.221-.675.355-1.057.416s-.761.049-1.142.049H8.063c-.382 0-.762.014-1.145-.049-.381-.063-.734-.195-1.057-.416-.643-.451-1.027-1.17-1.027-1.951 0-.796.387-1.515 1.029-1.95.314-.225.674-.359 1.049-.42s.75-.061 1.141-.061h7.875c.375 0 .765-.014 1.14.046s.735.194 1.051.405c.645.434 1.02 1.17 1.02 1.949 0 .78-.391 1.5-1.035 1.95l.031.032zm3.174-7.555c-.845-.678-1.812-1.146-2.865-1.398-.6-.146-1.203-.211-1.822-.23-.449-.015-.899-.01-1.364-.01H8.76c-.457 0-.915-.005-1.372.01-.618.021-1.222.083-1.825.23-1.051.254-2.025.723-2.865 1.4C.99 7.761 0 9.82 0 12c0 2.182.99 4.241 2.689 5.606.846.678 1.815 1.146 2.865 1.4.603.146 1.206.211 1.823.229.45.016.9.012 1.365.012h6.496c.449 0 .914.004 1.364-.012.615-.018 1.215-.082 1.814-.229 1.05-.256 2.011-.723 2.866-1.402C23.01 16.24 24 14.18 24 12c0-2.181-.99-4.241-2.691-5.606z')
+  },
+  roblox: {
+    label: 'Roblox',
+    svg: TAG_SVG('M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z')
+  },
+  league: {
+    label: 'League of Legends',
+    svg: TAG_SVG('m1.912 0 1.212 2.474v19.053L1.912 24h14.73l1.337-4.682H8.33V0ZM12 1.516c-.913 0-1.798.112-2.648.312v1.74a9.738 9.738 0 0 1 2.648-.368c5.267 0 9.536 4.184 9.536 9.348a9.203 9.203 0 0 1-2.3 6.086l-.273.954-.602 2.112c2.952-1.993 4.89-5.335 4.89-9.122C23.25 6.468 18.213 1.516 12 1.516Zm0 2.673c-.924 0-1.814.148-2.648.414v13.713h8.817a8.246 8.246 0 0 0 2.36-5.768c0-4.617-3.818-8.359-8.529-8.359zM2.104 7.312A10.858 10.858 0 0 0 .75 12.576c0 1.906.492 3.7 1.355 5.266z')
+  },
+  android: {
+    label: 'Android',
+    svg: TAG_SVG('M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z')
+  },
+  ios: {
+    label: 'iOS',
+    svg: TAG_SVG('M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701')
+  }
+};
+const CONSOLE_TAGS = {
+  'PlayStation 5': 'playstation', 'PlayStation 4': 'playstation',
+  Xbox: 'xbox', 'Meta Quest': 'quest', VR: 'quest'
+};
+const MOBILE_TAGS = { Android: 'android', Samsung: 'android', iOS: 'ios' };
+const PROVIDER_TAGS = { roblox: 'roblox', 'league of legends': 'league' };
+
+// Mirrors Discord's activity platform/provider detection, then falls back to game art.
+function tagIconInfo(d) {
+  if (Number(d?.activity) !== 0) return null;
+  const device = String(d?.device || 'Desktop');
+  const fixed = CONSOLE_TAGS[device];
+  if (fixed) return { kind: 'platform', key: fixed, ...TAG_ICONS[fixed] };
+  const title = String(d?.title || d?.game?.name || '').trim().toLowerCase();
+  const provider = PROVIDER_TAGS[title];
+  if (provider) return { kind: 'provider', key: provider, ...TAG_ICONS[provider] };
+  if (d?.game && d.game.name) {
+    const src = artForGame(d.game);
+    if (src) return { kind: 'game', key: 'game', label: d.game.name + ' icon', src };
+  }
+  const mobile = MOBILE_TAGS[device];
+  if (mobile) return { kind: 'platform', key: mobile, ...TAG_ICONS[mobile] };
+  return null;
+}
+
+function previewTagMarkup(typeName, d) {
+  const icon = tagIconInfo(d);
+  const body = !icon ? '' : (icon.src ? '<img src="' + esc(icon.src) + '" alt="">' : icon.svg);
+  const attrs = icon
+    ? ' data-tag-kind="' + esc(icon.kind) + '" data-tag-icon="' + esc(icon.key) + '" title="' + esc(icon.label) + '"'
+    : ' hidden';
+  return '<span class="previewtag-icon"' + attrs + ' aria-hidden="true">' + body + '</span>'
+    + '<span class="previewtag-text">' + esc(typeName) + '</span>';
+}
+
 function gameArtUrl(g, info) {
   const candidates = [
     info?.icon_url, g?.icon_url, info?.icon, g?.icon,
@@ -167,13 +233,12 @@ function gameArtUrl(g, info) {
 }
 
 function fallbackArt(name) {
-  const initials = String(name || 'GAME').split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+  const initials = String(name || 'GAME').split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase().replace(/[&<>"']/g, '');
   return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
-    '<defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#9b7bff"/><stop offset="1" stop-color="#21172f"/></linearGradient></defs>' +
-    '<rect width="160" height="160" rx="24" fill="#11131b"/>' +
-    '<rect x="5" y="5" width="150" height="150" rx="21" fill="url(#g)" opacity=".72"/>' +
-    '<text x="80" y="96" text-anchor="middle" font-family="Arial,sans-serif" font-size="48" font-weight="700" fill="white">' + initials.replace(/[&<>]/g, '') + '</text></svg>'
+    '<rect width="160" height="160" rx="24" fill="#2b2d31"/>' +
+    '<rect x="5" y="5" width="150" height="150" rx="21" fill="#3a3d44"/>' +
+    '<text x="80" y="96" text-anchor="middle" font-family="Arial,sans-serif" font-size="48" font-weight="700" fill="#f2f3f5">' + initials + '</text></svg>'
   );
 }
 
@@ -280,7 +345,8 @@ function formData() {
 
 function formDataSafe() {
   return {
-    game: GAME, activity: +($('#activity')?.value || 0), name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
+    game: GAME, activity: +($('#activity')?.value || 0), device: $('#device')?.value || 'Desktop',
+    name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
     large: $('#large')?.value || '', small: $('#small')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
     b2l: $('#b2l')?.value || '', b2u: $('#b2u')?.value || '',
     timing: $('#timing')?.value || 'elapsed', tsAgo: $('#tsAgo')?.value || 0, tsLen: $('#tsLen')?.value || 0
@@ -311,7 +377,10 @@ function updatePreview() {
     el.textContent = state;
     el.hidden = !state;
   });
-  ['pvType', 'edType'].forEach(id => { const el = $('#' + id); if (el) el.textContent = typeName; });
+  ['pvType', 'edType'].forEach(id => {
+    const el = $('#' + id);
+    if (el) el.innerHTML = previewTagMarkup(typeName, { activity: d.activity, device: d.device, game: hasGame ? d.game : null, title: game });
+  });
   ['pvArt', 'edArt'].forEach(id => {
     const im = $('#' + id);
     if (!im) return;
@@ -423,10 +492,19 @@ async function refresh() {
 async function enrichGame(g) {
   try {
     const info = await api('gameinfo?id=' + encodeURIComponent(g.id) + '&name=' + encodeURIComponent(g.name));
+    const oldName = String(g.name || '');
     g.info = info;
-    g.art = gameArtUrl(g, info);
+    if (info && typeof info.name === 'string' && info.name.trim()) g.name = info.name.trim();
+    g.icon = gameArtUrl(g, info) || g.icon || '';
+    g.art = g.icon || g.art || '';
+    if (g.name !== oldName && GAME && String(GAME.id) === String(g.id)) {
+      const selected = $('#selectedGame');
+      if (selected) selected.textContent = 'Selected: ' + g.name;
+      const search = $('#gameSearch');
+      if (search && (!search.value.trim() || search.value.trim().toLowerCase() === oldName.toLowerCase())) search.value = g.name;
+    }
   } catch {
-    g.art = gameArtUrl(g, null);
+    g.art = gameArtUrl(g, null) || g.art || g.icon || '';
   }
   return g;
 }

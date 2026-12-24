@@ -21,11 +21,20 @@ async function loadGames(q = '') {
   }).join('') || '<div class="empty">No matching games found.</div>';
   $$('[data-game-index]').forEach(b => b.onclick = () => {
     GAME = games[+b.dataset.gameIndex];
-    GAME.icon = GAME.icon_url || GAME.icon || GAME.art || '';
+    GAME.icon = gameArtUrl(GAME, null) || GAME.icon_url || GAME.icon || GAME.art || '';
     $('#selectedGame').textContent = 'Selected: ' + GAME.name;
     $('#gameSearch').value = GAME.name;
     $('#gameResults').innerHTML = '';
     updatePreview();
+    gameInfoRequestedFor = String(GAME.id);
+    enrichGame(GAME).then(g => {
+      if (!GAME || String(GAME.id) !== String(g.id)) return;
+      GAME = g;
+      GAME.icon = artForGame(g);
+      $('#selectedGame').textContent = 'Selected: ' + GAME.name;
+      $('#gameSearch').value = GAME.name;
+      updatePreview();
+    });
   });
 }
 
@@ -153,7 +162,7 @@ function presetPreviewMarkup(c) {
     ? '<span class="previewtimer" aria-label="' + esc(timing.label || timing.text) + '">' + TIMER_ICON_SVG + '<span>' + esc(timing.text) + '</span></span>'
     : '';
   return '<div class="preview preset-preview">'
-    + '<div class="previewtop"><div class="previewtag">' + esc(typeName) + '</div></div>'
+    + '<div class="previewtop"><div class="previewtag">' + previewTagMarkup(typeName, { activity: c.activity, device: c.device, game, title }) + '</div></div>'
     + '<div class="previewbody"><div class="art">'
     + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '')
     + (smallArt ? '<img class="smallart" src="' + esc(smallArt) + '" alt="" loading="lazy">' : '')
@@ -493,7 +502,11 @@ $('#refreshArt').onclick = async () => {
   try {
     const info = await api('gameinfo?id=' + encodeURIComponent(GAME.id) + '&name=' + encodeURIComponent(GAME.name) + '&refresh=1');
     GAME.info = info;
-    GAME.icon = gameArtUrl(GAME, info) || GAME.icon;
+    if (info && typeof info.name === 'string' && info.name.trim()) GAME.name = info.name.trim();
+    GAME.icon = gameArtUrl(GAME, info) || GAME.icon || '';
+    GAME.art = GAME.icon;
+    $('#selectedGame').textContent = 'Selected: ' + GAME.name;
+    $('#gameSearch').value = GAME.name;
     updatePreview();
     toast('Game image refreshed. Press Save & Push RPC to apply');
   } catch (e) { toast(e.message); }

@@ -132,9 +132,18 @@ Without client credentials the site still starts, but login is disabled (redirec
 - **Verification gate**: the Live page shows the server invite, verification channel, required role and a "Cek verifikasi" button. The backend reads `GET /users/@me/guilds/{guildId}/member` with the user's OAuth token and requires role `DISCORD_VERIFY_ROLE_ID`. `/api/me` and `/api/verify` stay available; every other API route (presence, config, presets, automation, media uploads, game search) returns `403 verification_required` until verified. The worker also checks the role and stops presence if an account is not verified. Users with an older session token (missing `guilds.members.read`) are prompted to reconnect Discord once; after the role is removed, access closes again within the cache window.
 - **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token.
 - **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets. Studio uploads are compressed client-side, stored via the store (`data/media/` or Redis), and exposed as public `/media/<id>` URLs so Discord can fetch them.
+- **Game art**: `GET /api/games` uses Discord's detectable catalogue with `cover_image_hash` fallback; `GET /api/gameinfo` enriches the selected game through the public `GET /applications/{id}/rpc` endpoint so the square icon and canonical name still load when detectable omits `icon_hash`. Results are cached (catalogue 7 days, RPC 6 hours; `refresh=1` bypasses the RPC cache only).
+- **Header icons**: the activity payload canonicalises provider names (`Roblox`, `League of Legends`) and sends Discord's platform values (`desktop`, `ps5`, `ps4`, `xbox`, `meta_quest`, `android`, `ios`).
 - **Presets**: saved presets are shared across logged-in users through `GET /api/presets?q=...`; another user's preset can be loaded (`useGlobal`) but cannot be copied/re-saved, keeping the public list free of duplicates.
 - **Automation**: the worker checks template rotation (`autoCards`, managed separately from shared presets in the Automate tab) and the sleep timer on every poll. Rotation defaults off.
 - **Storage**: Upstash Redis (REST) in Vercel+worker mode, or `data/db.json` locally; 7-day cache of Discord's detectable game list. Uploaded images live in `data/media/` locally or Redis keys under the same prefix.
+
+## Ikon game & badge platform
+
+- Preview Live, Studio, kartu preset, dan kartu automation menampilkan ikon monokrom di samping teks status (`Playing`).
+- PlayStation 5/4, Xbox, Meta Quest/VR memakai ikon platform. Roblox dan League of Legends memakai ikon provider resmi. Game lain memakai artwork game sebagai ikon; aktivitas custom di Android/iOS memakai ikon perangkat.
+- Di Discord asli, ikon di samping `Playing` dirender oleh klien Discord hanya untuk platform Xbox, PlayStation, Meta Quest dan nama provider `Roblox` / `League of Legends` (nama dikirim otomatis dalam bentuk kanonik oleh backend). Game lain tetap menampilkan artwork di badan activity, bukan ikon di header.
+- Kalau ikon game lama belum muncul di kartu preset, buka Studio → pilih game / tekan **Refresh art** → **Save & Push RPC** agar URL ikon baru tersimpan.
 
 ## Notes
 

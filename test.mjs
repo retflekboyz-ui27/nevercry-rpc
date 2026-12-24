@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_CFG, cleanCfg, cleanCard, buildActivity } from './lib/presence.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { DEFAULT_CFG, cleanCfg, cleanCard, buildActivity, canonicalProviderName } from './lib/presence.js';
+import { createGames } from './lib/games.js';
 import { getConfig } from './lib/config.js';
 import { DEFAULT_SCOPE } from './lib/oauth.js';
 import { createVerifier, verificationGuide } from './lib/verify.js';
@@ -138,6 +143,131 @@ test('buildActivity uses game name and icon', async () => {
 test('buildActivity maps device to platform', async () => {
   assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'PlayStation 5' }, { appId: '42' })).platform, 'ps5');
   assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'Whatever' }, { appId: '42' })).platform, 'desktop');
+});
+
+test('buildActivity sends provider names and Discord platform values for header icons', async () => {
+  assert.equal(canonicalProviderName('  ROBLOX '), 'Roblox');
+  assert.equal(canonicalProviderName('league of legends'), 'League of Legends');
+  assert.equal(canonicalProviderName('Grand Theft Auto VI'), 'Grand Theft Auto VI');
+  const r = await buildActivity({ ...DEFAULT_CFG, game: { id: '1', name: 'ROBLOX' } }, { appId: '42' });
+  assert.equal(r.name, 'Roblox');
+  assert.equal(r.application_id, '42');
+  const lol = await buildActivity({ ...DEFAULT_CFG, game: { id: '2', name: 'LEAGUE OF LEGENDS' } }, { appId: '42' });
+  assert.equal(lol.name, 'League of Legends');
+  const expected = {
+    Desktop: 'desktop', 'PlayStation 5': 'ps5', 'PlayStation 4': 'ps4', Xbox: 'xbox',
+    'Meta Quest': 'meta_quest', VR: 'meta_quest', Android: 'android', Samsung: 'android', iOS: 'ios'
+  };
+  for (const [device, platform] of Object.entries(expected)) {
+    assert.equal((await buildActivity({ ...DEFAULT_CFG, device }, { appId: '42' })).platform, platform, device);
+  }
+});
+
+test('game catalogue falls back to cover art and enriches icons via public RPC', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nevercry-games-'));
+  const cacheFile = path.join(dir, 'games-cache.json');
+  const calls = { detectable: 0, rpc: [] };
+  const detectable = [
+    { id: '363445589247131668', name: 'ROBLOX', icon_hash: null, cover_image_hash: 'coverhash', aliases: ['Roblox'] },
+    { id: '1445160676522856458', name: 'Grand Theft Auto VI', icon_hash: null, cover_image_hash: null, aliases: [] },
+    { id: '111111111111111111', name: 'Direct Game', icon_hash: 'directhash', cover_image_hash: 'directcover', aliases: [] }
+  ];
+  const rpc = {
+    '363445589247131668': { name: 'Roblox', icon: 'rpcicon', cover_image: 'rpccover' },
+    '1445160676522856458': { name: 'Grand Theft Auto VI', icon: 'gtaicon', cover_image: 'gtacover' },
+    '999999999999999999': { name: 'Mystery App', icon: 'mysteryicon', cover_image: '' }
+  };
+  const fetchImpl = async url => {
+    url = String(url);
+    if (url.endsWith('/applications/detectable')) {
+      calls.detectable++;
+      return Response.json(detectable);
+    }
+    const m = url.match(/\/applications\/(\d+)\/rpc$/);
+    if (m) {
+      calls.rpc.push(m[1]);
+      return rpc[m[1]] ? Response.json(rpc[m[1]]) : new Response('{}', { status: 404 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const games = createGames({ cacheFile, fetchImpl, now: () => 1000 });
+    const results = await games.search('roblox');
+    assert.equal(results[0].name, 'Roblox');
+    assert.equal(results[0].icon_url, 'https://cdn.discordapp.com/app-icons/363445589247131668/coverhash.png?size=128');
+    const direct = await games.search('direct game');
+    assert.equal(direct[0].icon_url, 'https://cdn.discordapp.com/app-icons/111111111111111111/directhash.png?size=128');
+
+    const info = await games.info('363445589247131668');
+    assert.deepEqual(info, {
+      id: '363445589247131668', name: 'Roblox',
+      icon_url: 'https://cdn.discordapp.com/app-icons/363445589247131668/rpcicon.png?size=128',
+      cover_url: 'https://cdn.discordapp.com/app-icons/363445589247131668/rpccover.png?size=128'
+    });
+    await games.info('363445589247131668');
+    assert.deepEqual(calls.rpc, ['363445589247131668'], 'RPC info is cached');
+    await games.info('363445589247131668', '', true);
+    assert.equal(calls.rpc.length, 2, 'refresh bypasses RPC cache');
+    assert.equal(calls.detectable, 1, 'refresh does not reload the catalogue');
+
+    const gta = await games.info('1445160676522856458');
+    assert.equal(gta.name, 'Grand Theft Auto VI');
+    assert.equal(gta.icon_url, 'https://cdn.discordapp.com/app-icons/1445160676522856458/gtaicon.png?size=128');
+    const extra = await games.info('999999999999999999');
+    assert.equal(extra.name, 'Mystery App');
+    assert.equal(extra.icon_url, 'https://cdn.discordapp.com/app-icons/999999999999999999/mysteryicon.png?size=128');
+    assert.equal(await games.info('fallback-0'), null);
+
+    const cached = createGames({ cacheFile, fetchImpl: async () => { throw new Error('network down'); } });
+    const fromCache = await cached.info('363445589247131668');
+    assert.equal(fromCache.name, 'Roblox');
+    assert.equal(fromCache.icon_url, 'https://cdn.discordapp.com/app-icons/363445589247131668/coverhash.png?size=128');
+    const cachedGta = await cached.info('1445160676522856458');
+    assert.equal(cachedGta.name, 'Grand Theft Auto VI');
+    assert.equal(cachedGta.icon_url, '', 'cached metadata stays usable when RPC is offline');
+    const offlineExtra = await cached.info('999999999999999999');
+    assert.equal(offlineExtra, null, 'unknown numeric IDs need a live RPC response');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preview header renders platform, provider and game icons', () => {
+  const src = fs.readFileSync(new URL('./public/app.js', import.meta.url), 'utf8');
+  const stub = () => ({
+    addEventListener() {}, style: {}, dataset: {}, title: '', value: '', textContent: '', innerHTML: '',
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    setAttribute() {}, removeAttribute() {}, getAttribute() { return null; }, hidden: false
+  });
+  const ctx = { document: { querySelector: stub, querySelectorAll: () => [] }, console, URLSearchParams, setTimeout, clearTimeout };
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const render = (type, data) => vm.runInContext(`previewTagMarkup(${JSON.stringify(type)}, ${JSON.stringify(data)})`, ctx);
+
+  const ps = render('Playing', { activity: 0, device: 'PlayStation 5', title: 'GTA VI' });
+  assert.match(ps, /data-tag-kind="platform" data-tag-icon="playstation"/);
+  assert.match(ps, /<span class="previewtag-text">Playing<\/span>/);
+  assert.doesNotMatch(ps, /class="previewtag-icon" hidden/);
+  assert.match(render('Playing', { activity: 0, device: 'Xbox' }), /data-tag-icon="xbox"/);
+  assert.match(render('Playing', { activity: 0, device: 'Meta Quest' }), /data-tag-icon="quest"/);
+  assert.match(render('Playing', { activity: 0, device: 'VR' }), /data-tag-icon="quest"/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', game: { id: '1', name: 'Roblox' }, title: 'Roblox' }), /data-tag-kind="provider" data-tag-icon="roblox"/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', game: { id: '2', name: 'League of Legends' }, title: 'League of Legends' }), /data-tag-kind="provider" data-tag-icon="league"/);
+  assert.match(render('Playing', { activity: 0, device: 'Android', title: 'Custom' }), /data-tag-icon="android"/);
+  assert.match(render('Playing', { activity: 0, device: 'iOS', title: 'Custom' }), /data-tag-icon="ios"/);
+
+  const gtaArt = 'https://cdn.example/gta.png?a=1&b=%22x';
+  const game = render('Playing', { activity: 0, device: 'Desktop', game: { id: '3', name: 'Grand Theft Auto VI', icon: gtaArt }, title: 'Grand Theft Auto VI' });
+  assert.match(game, /data-tag-kind="game" data-tag-icon="game"/);
+  assert.match(game, /<img src="https:\/\/cdn\.example\/gta\.png\?a=1&amp;b=%22x" alt="">/);
+  const custom = render('Playing', { activity: 0, device: 'Desktop', title: 'Custom' });
+  assert.match(custom, /class="previewtag-icon" hidden aria-hidden="true"><\/span><span class="previewtag-text">Playing<\/span>/);
+  const stream = render('Streaming', { activity: 1, device: 'PlayStation 5', title: 'GTA VI' });
+  assert.match(stream, /class="previewtag-icon" hidden/);
+  assert.match(stream, /<span class="previewtag-text">Streaming<\/span>/);
+  const fallback = vm.runInContext(`fallbackArt('Grand Theft Auto')`, ctx);
+  assert.match(fallback, /^data:image\/svg\+xml;charset=UTF-8,/);
+  assert.doesNotMatch(fallback, /linearGradient|gradient/i);
 });
 
 test('default OAuth scope includes guild membership read', () => {
