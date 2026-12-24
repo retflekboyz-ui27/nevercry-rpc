@@ -127,6 +127,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
           merged.autoCards = auto;
           merged.status = normalizeOnlineStatus(c.status);
           merged.statusOn = !!c.statusOn;
+          if (c.mode) merged.mode = c.mode;
           merged.rotOn = c.rotOn;
           merged.rotSec = c.rotSec;
           merged.sleepHours = c.sleepHours;
