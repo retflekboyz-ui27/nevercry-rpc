@@ -117,7 +117,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
           const auto = Array.isArray(c.autoCards) ? c.autoCards : [];
           if (auto.length < 2) return cur;
           const idx = ((cur.rotationIndex || 0) + 1) % auto.length;
-          const merged = cleanCfg({ ...auto[idx], presence: true, mode: c.mode }, {
+          const merged = cleanCfg({ ...auto[idx], presence: true }, {
             ...c,
             cards: Array.isArray(c.cards) ? c.cards : [],
             autoCards: auto,
@@ -127,7 +127,6 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
           merged.autoCards = auto;
           merged.status = normalizeOnlineStatus(c.status);
           merged.statusOn = !!c.statusOn;
-          merged.mode = c.mode;
           merged.rotOn = c.rotOn;
           merged.rotSec = c.rotSec;
           merged.sleepHours = c.sleepHours;
