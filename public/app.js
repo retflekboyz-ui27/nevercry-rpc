@@ -148,6 +148,7 @@ const TYPE_NAMES = { 0: 'Playing', 1: 'Streaming', 2: 'Listening to', 3: 'Watchi
 const ONLINE_STATUSES = ['online', 'idle', 'dnd', 'offline'];
 const PRESENCE_MODES = ['mobile', 'desktop', 'console', 'vr'];
 const STATUS_LABELS = { online: 'Online', idle: 'Idle', dnd: 'DND', offline: 'Offline' };
+const MODE_LABELS = { mobile: 'On Mobile', desktop: 'Desktop', console: 'Console', vr: 'VR' };
 const MODE_DEFAULT_DEVICE = { mobile: 'Android', desktop: 'Desktop', console: 'Xbox', vr: 'Meta Quest' };
 const MODE_BY_DEVICE = {
   Desktop: 'desktop',
@@ -526,8 +527,9 @@ async function applyLivePresence(patch) {
   try {
     const j = await api('cfg', { status: nextStatus, mode: nextMode, device: nextDevice, statusOn: nextStatusOn });
     let message;
-    if (j.queued) message = nextStatusOn ? 'Perubahan status online diantrikan ke worker' : 'Kontrol status online dimatikan (menunggu worker)';
-    else if (nextStatusOn) message = 'Status online ' + (STATUS_LABELS[nextStatus] || nextStatus) + ' diterapkan';
+    const modeLabel = MODE_LABELS[nextMode] || nextMode;
+    if (j.queued) message = nextStatusOn ? 'Perubahan status online & mode diantrikan ke worker' : 'Kontrol status online dimatikan (menunggu worker)';
+    else if (nextStatusOn) message = 'Status ' + (STATUS_LABELS[nextStatus] || nextStatus) + ' · mode ' + modeLabel + ' diterapkan';
     else message = 'Kontrol status online dimatikan';
     toast(message);
     await refresh();
@@ -616,12 +618,13 @@ async function refresh() {
     $('#engineDot').classList.toggle('on', !!ME.active);
     setSwitch($('#presenceToggle'), rpcOn || pendingActivation);
     $('#presenceToggle').title = rpcOn ? 'Matikan RPC activity' : (pendingActivation ? 'Aktivasi RPC tertunda' : 'Aktifkan RPC activity');
+    const modeLabelNow = MODE_LABELS[normalizeMode(effectiveMode(CFG))] || 'Desktop';
     if (rpcOn && statusOn) {
-      $('#presenceMessage').textContent = 'RPC activity aktif dan status online ' + statusLabel + ' diterapkan. Keduanya tetap berjalan walau kamu menutup website ini.';
+      $('#presenceMessage').textContent = 'RPC activity aktif dan status online ' + statusLabel + ' · mode ' + modeLabelNow + ' diterapkan. Keduanya tetap berjalan walau kamu menutup website ini.';
     } else if (rpcOn) {
       $('#presenceMessage').textContent = 'RPC activity aktif dengan status online bawaan. Kontrol status online terpisah dan sedang mati.';
     } else if (statusOn) {
-      $('#presenceMessage').textContent = 'Status online ' + statusLabel + ' aktif tanpa RPC activity. RPC bisa dinyalakan terpisah kapan saja.';
+      $('#presenceMessage').textContent = 'Status online ' + statusLabel + ' · mode ' + modeLabelNow + ' aktif tanpa RPC activity. RPC bisa dinyalakan terpisah kapan saja.';
     } else if (pendingActivation) {
       $('#presenceMessage').textContent = 'Aktivasi RPC menunggu. Pilih aktivitas lalu tekan Simpan & kirim.';
     } else {

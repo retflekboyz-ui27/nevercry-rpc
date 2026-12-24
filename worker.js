@@ -167,7 +167,9 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
       return false;
     }
 
-    if (!hasPending && active) return false;
+    // If the active session was identified with an older mode/device, push so
+    // Gateway reconnects with properties matching the current profile mode.
+    if (!hasPending && active && pm.matchesConfig(uid, cfg)) return false;
 
     const fail = failures.get(uid);
     if (!hasPending && fail && fail.until > now) return false;

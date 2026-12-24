@@ -6,8 +6,9 @@ import vm from 'node:vm';
 import {
   DEFAULT_CFG, cleanCfg, cleanCard, buildActivity, buildPresence,
   canonicalProviderName, gatewayStatus, activityPlatform,
-  wantsGateway, effectiveGatewayStatus
+  wantsGateway, effectiveGatewayStatus, identifyProperties, identifyKey
 } from './lib/presence.js';
+import { PresenceManager } from './lib/gateway.js';
 import { createGames } from './lib/games.js';
 import { getConfig } from './lib/config.js';
 import { DEFAULT_SCOPE } from './lib/oauth.js';
@@ -107,6 +108,86 @@ test('online status and RPC activity switches are independent', () => {
   assert.equal(effectiveGatewayStatus({ presence: false, statusOn: true, status: 'offline' }), 'invisible');
   assert.equal(effectiveGatewayStatus({ presence: true, statusOn: false, status: 'dnd' }), 'online');
   assert.equal(effectiveGatewayStatus({ presence: true, statusOn: true, status: 'idle' }), 'idle');
+});
+
+test('identify properties map modes to Discord client status platform', () => {
+  const desktop = identifyProperties(cleanCfg({ mode: 'desktop', device: 'Desktop' }));
+  assert.equal(desktop.browser, 'Discord Client');
+  const android = identifyProperties(cleanCfg({ mode: 'mobile', device: 'Android' }));
+  assert.equal(android.browser, 'Discord Android');
+  assert.equal(android.os, 'Android');
+  const ios = identifyProperties(cleanCfg({ mode: 'mobile', device: 'iOS' }));
+  assert.equal(ios.browser, 'Discord iOS');
+  assert.equal(ios.os, 'iOS');
+  const vr = identifyProperties(cleanCfg({ mode: 'vr', device: 'Meta Quest' }));
+  assert.equal(vr.browser, 'Discord VR');
+  const xbox = identifyProperties(cleanCfg({ mode: 'console', device: 'Xbox' }));
+  assert.equal(xbox.browser, 'Discord Embedded');
+  assert.equal(xbox.os, 'Xbox');
+  const ps = identifyProperties(cleanCfg({ mode: 'console', device: 'PlayStation 5' }));
+  assert.equal(ps.browser, 'Discord Embedded');
+  assert.equal(ps.os, 'Playstation');
+  assert.notEqual(identifyKey(cleanCfg({ mode: 'desktop' })), identifyKey(cleanCfg({ mode: 'vr', device: 'Meta Quest' })));
+});
+
+test('gateway identifies with mode platform and reconnects when mode changes', async () => {
+  const sockets = [];
+  class FakeWS {
+    constructor() {
+      this.readyState = 1;
+      this.listeners = {};
+      this.sent = [];
+      sockets.push(this);
+      setTimeout(() => this.emit('message', { data: JSON.stringify({ op: 10, d: { heartbeat_interval: 600000 } }) }), 0);
+    }
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+    emit(type, ev) { for (const fn of this.listeners[type] || []) fn(ev); }
+    send(raw) {
+      const msg = JSON.parse(raw);
+      this.sent.push(msg);
+      if (msg.op === 2) setTimeout(() => this.emit('message', { data: JSON.stringify({ op: 0, t: 'READY', s: 1, d: {} }) }), 0);
+    }
+    close(code, reason) {
+      if (this.readyState === 3) return;
+      this.readyState = 3;
+      this.emit('close', { code: code || 1000, reason: reason || '' });
+    }
+  }
+  const prevWS = globalThis.WebSocket;
+  globalThis.WebSocket = FakeWS;
+  try {
+    const pm = new PresenceManager({ appId: '42', getToken: async () => 'tok', saveUser: async () => {}, autoReconnect: false });
+    const user = { id: 'u1', cfg: cleanCfg({ presence: true, statusOn: true, status: 'dnd', mode: 'desktop', device: 'Desktop' }) };
+    await pm.push(user);
+    assert.equal(sockets.length, 1);
+    assert.equal(sockets[0].sent[0].op, 2);
+    assert.equal(sockets[0].sent[0].d.properties.browser, 'Discord Client');
+    assert.equal(sockets[0].sent[1].op, 3);
+    assert.equal(sockets[0].sent[1].d.status, 'dnd');
+    assert.ok(pm.matchesConfig('u1', user.cfg));
+
+    // Status-only change keeps the same Gateway session.
+    user.cfg = cleanCfg({ status: 'idle', statusOn: true, presence: true }, user.cfg);
+    await pm.push(user);
+    assert.equal(sockets.length, 1);
+    assert.equal(sockets[0].sent.at(-1).op, 3);
+    assert.equal(sockets[0].sent.at(-1).d.status, 'idle');
+
+    // Mode change needs a new identify so Discord moves the session platform.
+    user.cfg = cleanCfg({ mode: 'vr', device: 'Meta Quest' }, user.cfg);
+    assert.equal(pm.matchesConfig('u1', user.cfg), false);
+    await pm.push(user);
+    assert.equal(sockets.length, 2);
+    assert.equal(sockets[0].readyState, 3);
+    assert.equal(sockets[1].sent[0].op, 2);
+    assert.equal(sockets[1].sent[0].d.properties.browser, 'Discord VR');
+    assert.equal(sockets[1].sent[1].op, 3);
+    assert.equal(sockets[1].sent[1].d.status, 'idle');
+    assert.ok(pm.matchesConfig('u1', user.cfg));
+    pm.shutdown();
+  } finally {
+    globalThis.WebSocket = prevWS;
+  }
 });
 
 test('cleanCfg rejects unknown timing', () => {
