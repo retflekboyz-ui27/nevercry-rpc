@@ -164,7 +164,7 @@ const TRASH_ICON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="
 function presetPreviewMarkup(c) {
   c = c || {};
   const game = c.game && c.game.name ? c.game : null;
-  const title = game ? normalizeGameName(game.name) : (c.name || 'Untitled presence');
+  const title = game ? game.name : (c.name || 'Untitled presence');
   const details = c.details ? String(c.details) : '';
   const state = c.state ? String(c.state) : '';
   const detailsLine = details || (!state ? 'Your activity is ready' : '');
@@ -179,7 +179,7 @@ function presetPreviewMarkup(c) {
     ? '<span class="previewtimer" aria-label="' + esc(timing.label || timing.text) + '">' + TIMER_ICON_SVG + '<span>' + esc(timing.text) + '</span></span>'
     : '';
   return '<div class="preview preset-preview">'
-    + '<div class="previewtop"><div class="previewtag">' + previewTagMarkup(typeName, { activity: c.activity, device: c.device, game, title }) + '</div></div>'
+    + '<div class="previewtop"><div class="previewtag">' + previewTagMarkup(typeName, { activity: c.activity, device: c.device, mode: c.mode, game, title }) + '</div></div>'
     + '<div class="previewbody"><div class="art">'
     + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '')
     + (smallArt ? '<img class="smallart" src="' + esc(smallArt) + '" alt="" loading="lazy">' : '')
@@ -225,7 +225,7 @@ function presetCardMarkup(item, idx) {
 function autoCardMarkup(card, idx) {
   const c = card || {};
   const game = c.game && c.game.name ? c.game : null;
-  const title = game ? normalizeGameName(game.name) : (c.name || 'Untitled presence');
+  const title = game ? game.name : (c.name || 'Untitled presence');
   return '<article class="preset-card auto-card">'
     + '<div class="preset-meta">'
     + '<span class="preset-avatar preset-avatar-fallback auto-mark" aria-hidden="true">' + (idx + 1) + '</span>'
