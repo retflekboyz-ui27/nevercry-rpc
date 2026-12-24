@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { getConfig, loadEnvFile } from './lib/config.js';
 import { storeFromEnv, FileStore } from './lib/store.js';
 import { PresenceManager } from './lib/gateway.js';
-import { cleanCfg, normalizeOnlineStatus } from './lib/presence.js';
+import { cleanCfg, normalizeOnlineStatus, wantsGateway } from './lib/presence.js';
 import { ensureAccessToken } from './lib/oauth.js';
 import { createVerifier } from './lib/verify.js';
 
@@ -36,10 +36,10 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
     autoReconnect: false, // the reconcile loop re-reads config before reconnecting
     getToken: workerToken,
     saveUser: async user => {
+      const active = wantsGateway(user.cfg);
       await store.updateUser(user.id, cur => {
         if (!cur) return null;
-        if (user.cfg && user.cfg.presence === false) {
-          cur.cfg = { ...(cur.cfg || {}), presence: false };
+        if (!active) {
           cur.gatewayActive = false;
         } else {
           cur.gatewayActive = true;
@@ -54,7 +54,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
   });
 
   async function clearUser(user) {
-    const local = { ...user, cfg: { ...(user.cfg || {}), presence: false } };
+    const local = { ...user, cfg: { ...(user.cfg || {}), presence: false, statusOn: false } };
     try { await pm.clear(local); }
     catch (e) { log(`clear failed user=${user.id}: ${e.message}`); }
   }
@@ -65,7 +65,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
     let cfg = user.cfg || {};
 
     // Verification gate: only verified guild members may keep or start presence.
-    const wantsPresence = !!(cfg.presence || user.gatewayActive || pm.isActive(uid) || (user.reqId && user.reqId !== (user.ackedReqId || '')));
+    const wantsPresence = !!(cfg.presence || cfg.statusOn || user.gatewayActive || pm.isActive(uid) || (user.reqId && user.reqId !== (user.ackedReqId || '')));
     if (config.verify && config.verify.enabled !== false && wantsPresence) {
       try { await workerToken(user); } catch (e) { log(`token refresh failed user=${uid}: ${e.message}`); }
       const check = await verifier.check(user);
@@ -76,7 +76,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
         const pending = !!pendingReq && pendingReq !== (user.ackedReqId || '');
         await store.updateUser(uid, cur => {
           if (!cur) return null;
-          cur.cfg = { ...(cur.cfg || {}), presence: false };
+          cur.cfg = { ...(cur.cfg || {}), presence: false, statusOn: false };
           cur.gatewayActive = false;
           if (pending) {
             cur.ackedReqId = pendingReq;
@@ -90,17 +90,20 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
       }
     }
 
-    // Sleep timer
+    // Sleep timer stops RPC activity; status online (if enabled) stays active.
     if (cfg.presence && cfg.sleepHours > 0 && user.activatedAt && now - user.activatedAt > cfg.sleepHours * 3600 * 1000) {
-      log(`sleep timer stopping user=${uid}`);
-      await clearUser(user);
-      await store.updateUser(uid, cur => {
+      log(`sleep timer stopping RPC activity user=${uid}`);
+      const reqId = newId();
+      const updated = await store.updateUser(uid, cur => {
         if (!cur) return null;
         cur.cfg = { ...(cur.cfg || {}), presence: false };
-        cur.gatewayActive = false;
+        cur.reqId = reqId;
         return cur;
       });
-      return true;
+      if (updated) {
+        user = updated;
+        cfg = user.cfg || {};
+      }
     }
 
     // Rotation (uses automation templates, separate from shared presets)
@@ -123,6 +126,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
           merged.cards = Array.isArray(c.cards) ? c.cards : [];
           merged.autoCards = auto;
           merged.status = normalizeOnlineStatus(c.status);
+          merged.statusOn = !!c.statusOn;
           merged.rotOn = c.rotOn;
           merged.rotSec = c.rotSec;
           merged.sleepHours = c.sleepHours;
@@ -142,8 +146,9 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
     const reqId = user.reqId || '';
     const hasPending = !!reqId && reqId !== (user.ackedReqId || '');
     const active = pm.isActive(uid);
+    const gatewayWanted = wantsGateway(cfg);
 
-    if (!cfg.presence) {
+    if (!gatewayWanted) {
       if (active) await clearUser(user);
       if (hasPending || user.gatewayActive !== false) {
         await store.updateUser(uid, cur => {
@@ -234,7 +239,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
       // Stop gateway sessions for deleted / wiped users
       for (const uid of [...pm.sessions.keys()]) {
         if (!seen.has(String(uid))) {
-          await clearUser({ id: uid, cfg: { presence: false } });
+          await clearUser({ id: uid, cfg: { presence: false, statusOn: false } });
         }
       }
       if (handledRequest) fastUntil = Date.now() + 15000;

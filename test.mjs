@@ -5,7 +5,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {
   DEFAULT_CFG, cleanCfg, cleanCard, buildActivity, buildPresence,
-  canonicalProviderName, gatewayStatus, activityPlatform
+  canonicalProviderName, gatewayStatus, activityPlatform,
+  wantsGateway, effectiveGatewayStatus
 } from './lib/presence.js';
 import { createGames } from './lib/games.js';
 import { getConfig } from './lib/config.js';
@@ -41,11 +42,16 @@ test('cleanCfg keeps empty party fields empty', () => {
 test('cleanCfg validates online status and syncs mode with device', () => {
   assert.equal(cleanCfg({}).status, 'online');
   assert.equal(cleanCfg({}).mode, 'desktop');
+  assert.equal(cleanCfg({}).statusOn, false);
   assert.equal(cleanCfg({ status: 'idle' }).status, 'idle');
   assert.equal(cleanCfg({ status: 'dnd' }).status, 'dnd');
   assert.equal(cleanCfg({ status: 'offline' }).status, 'offline');
   assert.equal(cleanCfg({ status: 'invisible' }).status, 'online');
   assert.equal(cleanCfg({ status: 'busy' }).status, 'online');
+  assert.equal(cleanCfg({ statusOn: true }).statusOn, true);
+  assert.equal(cleanCfg({ statusOn: false }).statusOn, false);
+  assert.equal(cleanCfg({ statusOn: 'yes' }).statusOn, false);
+  assert.equal(cleanCfg({}, { ...DEFAULT_CFG, statusOn: true }).statusOn, true);
   assert.equal(cleanCfg({ device: 'PlayStation 5' }).mode, 'console');
   assert.equal(cleanCfg({ device: 'Android' }).mode, 'mobile');
   assert.equal(cleanCfg({ device: 'iOS' }).mode, 'mobile');
@@ -57,17 +63,20 @@ test('cleanCfg validates online status and syncs mode with device', () => {
   const base = { ...DEFAULT_CFG, device: 'Xbox' };
   delete base.mode;
   delete base.status;
+  delete base.statusOn;
   const migrated = cleanCfg({}, base);
   assert.equal(migrated.mode, 'console');
   assert.equal(migrated.status, 'online');
+  assert.equal(migrated.statusOn, false);
 });
 
-test('cleanCard keeps online status and mode', () => {
-  const card = cleanCard({ status: 'dnd', mode: 'vr', device: 'Meta Quest', presence: true });
+test('cleanCard keeps online status and mode but never enables statusOn', () => {
+  const card = cleanCard({ status: 'dnd', mode: 'vr', device: 'Meta Quest', presence: true, statusOn: true });
   assert.equal(card.status, 'dnd');
   assert.equal(card.mode, 'vr');
   assert.equal(card.device, 'Meta Quest');
   assert.equal(card.presence, false);
+  assert.equal(card.statusOn, false);
 });
 
 test('buildPresence maps online status to Discord gateway values', () => {
@@ -85,6 +94,21 @@ test('buildPresence maps online status to Discord gateway values', () => {
   assert.equal(buildPresence({ status: 'dnd' }, null).activities.length, 0);
 });
 
+test('online status and RPC activity switches are independent', () => {
+  assert.equal(wantsGateway({}), false);
+  assert.equal(wantsGateway({ presence: true }), true);
+  assert.equal(wantsGateway({ statusOn: true }), true);
+  assert.equal(wantsGateway({ presence: true, statusOn: false }), true);
+  assert.equal(effectiveGatewayStatus({ presence: false, statusOn: false }), 'invisible');
+  // statusOn applies the selected status; RPC-only falls back to online.
+  assert.equal(effectiveGatewayStatus({ presence: false, statusOn: true, status: 'online' }), 'online');
+  assert.equal(effectiveGatewayStatus({ presence: false, statusOn: true, status: 'idle' }), 'idle');
+  assert.equal(effectiveGatewayStatus({ presence: false, statusOn: true, status: 'dnd' }), 'dnd');
+  assert.equal(effectiveGatewayStatus({ presence: false, statusOn: true, status: 'offline' }), 'invisible');
+  assert.equal(effectiveGatewayStatus({ presence: true, statusOn: false, status: 'dnd' }), 'online');
+  assert.equal(effectiveGatewayStatus({ presence: true, statusOn: true, status: 'idle' }), 'idle');
+});
+
 test('cleanCfg rejects unknown timing', () => {
   assert.equal(cleanCfg({ timing: 'bogus' }).timing, 'elapsed');
   assert.equal(cleanCfg({ timing: 'range' }).timing, 'range');
@@ -97,9 +121,10 @@ test('cleanCfg sanitises game', () => {
 });
 
 test('cleanCard strips presence flag and nested lists', () => {
-  const card = cleanCard({ name: 'Hello', presence: true, details: 'd', autoCards: [{ name: 'Nested' }] });
+  const card = cleanCard({ name: 'Hello', presence: true, statusOn: true, details: 'd', autoCards: [{ name: 'Nested' }] });
   assert.equal(card.name, 'Hello');
   assert.equal(card.presence, false);
+  assert.equal(card.statusOn, false);
   assert.deepEqual(card.autoCards, []);
 });
 
@@ -344,6 +369,32 @@ test('preview header renders platform, provider and game icons', () => {
   const fallback = vm.runInContext(`fallbackArt('Grand Theft Auto')`, ctx);
   assert.match(fallback, /^data:image\/svg\+xml;charset=UTF-8,/);
   assert.doesNotMatch(fallback, /linearGradient|gradient/i);
+});
+
+test('online status preview is independent from RPC activity and switches are separate', () => {
+  const src = fs.readFileSync(new URL('./public/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="statusToggle"[^>]*aria-label="Toggle status online"/);
+  assert.match(html, /id="presenceToggle"[^>]*aria-label="Toggle RPC activity"/);
+  const stub = () => ({
+    addEventListener() {}, style: {}, dataset: {}, title: '', value: '', textContent: '', innerHTML: '',
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    setAttribute() {}, removeAttribute() {}, getAttribute() { return null; }, hidden: false
+  });
+  const ctx = { document: { querySelector: stub, querySelectorAll: () => [] }, console, URLSearchParams, setTimeout, clearTimeout };
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const preview = patch => vm.runInContext(`
+    ME = ${JSON.stringify(patch.me || {})};
+    CFG = ${JSON.stringify(patch.cfg || {})};
+    previewStatus(CFG);
+  `, ctx);
+  assert.equal(preview({ me: { active: false, rpcActive: false }, cfg: { statusOn: true, status: 'online', presence: false } }), 'online');
+  assert.equal(preview({ me: { active: false, rpcActive: false }, cfg: { statusOn: true, status: 'idle', presence: false } }), 'idle');
+  assert.equal(preview({ me: { active: false, rpcActive: false }, cfg: { statusOn: true, status: 'dnd', presence: false } }), 'dnd');
+  assert.equal(preview({ me: { active: false, rpcActive: false }, cfg: { statusOn: true, status: 'offline', presence: false } }), 'offline');
+  assert.equal(preview({ me: { active: true, rpcActive: false }, cfg: { statusOn: false, status: 'dnd', presence: false } }), 'offline');
+  assert.equal(preview({ me: { active: true, rpcActive: true }, cfg: { statusOn: false, status: 'dnd', presence: true } }), 'online');
 });
 
 test('default OAuth scope includes guild membership read', () => {

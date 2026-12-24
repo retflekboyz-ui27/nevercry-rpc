@@ -173,7 +173,10 @@
       <h1 id="statStatus">Offline</h1>
       <p class="status-sub" id="statTransport">—</p>
     </div>
-    <button class="switch" id="presenceToggle" type="button" aria-label="Toggle live RPC" aria-pressed="false"></button>
+    <div class="status-switch">
+      <span class="status-switch-label">RPC activity</span>
+      <button class="switch" id="presenceToggle" type="button" aria-label="Toggle RPC activity" aria-pressed="false"></button>
+    </div>
   </div>
 
   <section class="verify-panel" id="verifyPanel" aria-live="polite">
@@ -218,7 +221,10 @@
 
   <section class="presence-panel" id="presencePanel" aria-label="Status online dan mode">
     <div class="presence-row">
-      <div class="presence-row-label" id="statusRowLabel">Status online</div>
+      <div class="presence-row-head">
+        <div class="presence-row-label" id="statusRowLabel">Status online</div>
+        <button class="switch small-switch" id="statusToggle" type="button" aria-label="Toggle status online" aria-pressed="false"></button>
+      </div>
       <div class="segmented" id="statusControls" role="group" aria-labelledby="statusRowLabel">
         <button class="segbtn" type="button" data-online-status="online" aria-pressed="true"><span class="segicon st-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></svg></span><span>Online</span></button>
         <button class="segbtn" type="button" data-online-status="idle" aria-pressed="false"><span class="segicon st-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 4.2a8 8 0 1 0 4.3 11.6A6.8 6.8 0 0 1 15.5 4.2Z"/></svg></span><span>Idle</span></button>

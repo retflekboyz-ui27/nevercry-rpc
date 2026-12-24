@@ -84,28 +84,45 @@ $('#stopNow').onclick = async () => {
   try {
     const j = await api('cfg', { presence: false });
     pendingActivation = false;
-    toast(j.confirmed === false ? 'Discord has not confirmed the stop yet. Please refresh in a moment.' : 'RPC stopped');
+    toast(j.confirmed === false ? 'Discord belum mengonfirmasi penghentian RPC. Coba refresh sebentar lagi.' : 'RPC activity dihentikan');
     await refresh();
   } catch (e) { toast(e.message); }
 };
 
 $('#presenceToggle').onclick = async () => {
-  if (ME?.active) {
+  const rpcOn = !!(ME?.rpcActive ?? (ME?.active && CFG.presence));
+  if (rpcOn) {
     try {
       const j = await api('cfg', { presence: false });
       pendingActivation = false;
       await refresh();
-      toast(j.confirmed === false ? 'Discord has not confirmed the stop yet. Please refresh in a moment.' : 'RPC is now off');
+      toast(j.confirmed === false ? 'Discord belum mengonfirmasi penghentian RPC. Coba refresh sebentar lagi.' : 'RPC activity dimatikan');
     } catch (e) { toast(e.message); }
   } else if (pendingActivation) {
     pendingActivation = false;
     setSwitch($('#presenceToggle'), false);
-    toast('RPC setup cancelled');
+    try { await api('cfg', { presence: false }); } catch (e) {}
+    await refresh();
+    toast('Aktivasi RPC dibatalkan');
   } else {
-    pendingActivation = true;
+    const hasSavedActivity = !!(CFG.name || (CFG.game && CFG.game.name) || CFG.details || CFG.state);
+    if (!hasSavedActivity) {
+      pendingActivation = true;
+      setSwitch($('#presenceToggle'), true);
+      page('studio');
+      toast('Atur aktivitasmu dulu, lalu tekan Simpan & kirim RPC untuk menyalakannya');
+      return;
+    }
     setSwitch($('#presenceToggle'), true);
-    page('studio');
-    toast('Set your activity, then press Save & Push RPC to turn it on');
+    try {
+      const j = await api('cfg', { presence: true });
+      pendingActivation = !!j.queued;
+      await refresh();
+      toast(j.queued ? 'RPC activity diantrikan ke worker' : 'RPC activity dinyalakan');
+    } catch (e) {
+      await refresh();
+      toast(e.message);
+    }
   }
 };
 
@@ -412,7 +429,8 @@ setupMediaUpload('small');
 $('#stopAll').onclick = async () => {
   try {
     const j = await api('account', { action: 'stopall' });
-    toast(j.confirmed === false ? 'Discord has not confirmed the stop yet. Please refresh in a moment.' : 'All activity stopped');
+    pendingActivation = false;
+    toast(j.confirmed === false ? 'Discord belum mengonfirmasi penghentian total. Coba refresh sebentar lagi.' : 'Status online dan RPC activity dihentikan');
     refresh();
   } catch (e) { toast(e.message); }
 };
