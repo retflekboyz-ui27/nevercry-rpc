@@ -1,4 +1,4 @@
-const LOCAL_FALLBACK_GAMES = ['ROBLOX', 'Minecraft', 'VALORANT', 'Grand Theft Auto VI', 'Fortnite', 'Apex Legends', 'Counter-Strike 2', 'Cyberpunk 2077'].map((name, i) => ({
+const LOCAL_FALLBACK_GAMES = ['Roblox', 'Minecraft', 'VALORANT', 'Grand Theft Auto VI', 'Fortnite', 'Apex Legends', 'Counter-Strike 2', 'Cyberpunk 2077'].map((name, i) => ({
   id: 'local-' + i,
   name,
   icon_url: fallbackArt(name)
