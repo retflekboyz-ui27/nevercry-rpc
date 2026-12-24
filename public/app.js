@@ -149,7 +149,6 @@ const ONLINE_STATUSES = ['online', 'idle', 'dnd', 'offline'];
 const PRESENCE_MODES = ['mobile', 'desktop', 'console', 'vr'];
 const STATUS_LABELS = { online: 'Online', idle: 'Idle', dnd: 'DND', offline: 'Offline' };
 const MODE_LABELS = { mobile: 'On Mobile', desktop: 'Desktop', console: 'Console', vr: 'VR' };
-const MODE_DEFAULT_DEVICE = { mobile: 'Android', desktop: 'Desktop', console: 'Xbox', vr: 'Meta Quest' };
 const MODE_BY_DEVICE = {
   Desktop: 'desktop',
   Android: 'mobile', Samsung: 'mobile', iOS: 'mobile',
@@ -159,6 +158,7 @@ const MODE_BY_DEVICE = {
 const normalizeStatus = v => (ONLINE_STATUSES.includes(v) ? v : 'online');
 const normalizeMode = v => (PRESENCE_MODES.includes(v) ? v : 'desktop');
 const modeFromDevice = device => MODE_BY_DEVICE[device] || 'desktop';
+const normalizeGameName = name => (/^roblox$/i.test(String(name || '').trim()) ? 'ROBLOX' : name);
 const currentStatus = () => normalizeStatus(CFG && CFG.status);
 const statusControlled = () => !!(CFG && CFG.statusOn);
 function rpcRunning() {
@@ -220,7 +220,7 @@ const TAG_ICONS = {
     svg: TAG_SVG('M18.135 13.949c-.319.221-.675.355-1.057.416s-.761.049-1.142.049H8.063c-.382 0-.762.014-1.145-.049-.381-.063-.734-.195-1.057-.416-.643-.451-1.027-1.17-1.027-1.951 0-.796.387-1.515 1.029-1.95.314-.225.674-.359 1.049-.42s.75-.061 1.141-.061h7.875c.375 0 .765-.014 1.14.046s.735.194 1.051.405c.645.434 1.02 1.17 1.02 1.949 0 .78-.391 1.5-1.035 1.95l.031.032zm3.174-7.555c-.845-.678-1.812-1.146-2.865-1.398-.6-.146-1.203-.211-1.822-.23-.449-.015-.899-.01-1.364-.01H8.76c-.457 0-.915-.005-1.372.01-.618.021-1.222.083-1.825.23-1.051.254-2.025.723-2.865 1.4C.99 7.761 0 9.82 0 12c0 2.182.99 4.241 2.689 5.606.846.678 1.815 1.146 2.865 1.4.603.146 1.206.211 1.823.229.45.016.9.012 1.365.012h6.496c.449 0 .914.004 1.364-.012.615-.018 1.215-.082 1.814-.229 1.05-.256 2.011-.723 2.866-1.402C23.01 16.24 24 14.18 24 12c0-2.181-.99-4.241-2.691-5.606z')
   },
   roblox: {
-    label: 'Roblox',
+    label: 'ROBLOX',
     svg: TAG_SVG('M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z')
   },
   league: {
@@ -247,7 +247,8 @@ const PROVIDER_TAGS = { roblox: 'roblox', 'league of legends': 'league' };
 function tagIconInfo(d) {
   if (Number(d?.activity) !== 0) return null;
   const device = String(d?.device || 'Desktop');
-  const mode = effectiveMode({ mode: d?.mode, device });
+  // Activity icons follow the Studio activity device, never the profile mode.
+  const mode = modeFromDevice(device);
   let fixed = null;
   if (mode === 'console') fixed = CONSOLE_TAGS[device] || 'xbox';
   else if (mode === 'vr') fixed = 'quest';
@@ -393,7 +394,10 @@ function cfgToForm() {
   CFG.device = device;
   syncPresenceControls(CFG.status, CFG.mode, CFG.statusOn);
   GAME = c.game || null;
-  if (GAME) GAME.icon = artForGame(GAME);
+  if (GAME) {
+    GAME.name = normalizeGameName(GAME.name);
+    GAME.icon = artForGame(GAME);
+  }
   $('#selectedGame').textContent = GAME ? 'Selected: ' + GAME.name : 'No game selected — custom activity will be used.';
   if (!formInitialized) $('#gameSearch').value = GAME ? GAME.name : '';
   setSwitch($('#rotSwitch'), !!c.rotOn);
@@ -409,7 +413,6 @@ function formData() {
   if (Number.isNaN(o.activity) || ![0, 1, 2, 3, 5].includes(o.activity)) o.activity = 0;
   o.tsAgo = Math.max(0, Math.min(10080, +o.tsAgo || 0));
   o.tsLen = Math.max(0, Math.min(10080, +o.tsLen || 0));
-  o.mode = modeFromDevice(o.device);
   o.status = currentStatus();
   o.game = GAME ? { id: GAME.id, name: GAME.name, icon: (typeof GAME.icon === 'string' && isImageSrc(GAME.icon)) ? GAME.icon : undefined } : null;
   return o;
@@ -418,7 +421,7 @@ function formData() {
 function formDataSafe() {
   const device = $('#device')?.value || 'Desktop';
   return {
-    game: GAME, activity: +($('#activity')?.value || 0), device, mode: modeFromDevice(device),
+    game: GAME, activity: +($('#activity')?.value || 0), device,
     status: currentStatus(), statusOn: !!(CFG && CFG.statusOn),
     name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
     large: $('#large')?.value || '', small: $('#small')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
@@ -430,7 +433,7 @@ function formDataSafe() {
 function updatePreview() {
   const d = formDataSafe();
   const hasGame = !!(d.game && d.game.name);
-  const game = hasGame ? d.game.name : (d.name.trim() || 'Custom activity');
+  const game = hasGame ? normalizeGameName(d.game.name) : (d.name.trim() || 'Custom activity');
   const hasActivity = hasGame || !!(d.name.trim() || d.details.trim() || d.state.trim() || d.large.trim() || d.small.trim());
   const details = d.details.trim();
   const state = d.state.trim();
@@ -453,7 +456,7 @@ function updatePreview() {
   });
   ['pvType', 'edType'].forEach(id => {
     const el = $('#' + id);
-    if (el) el.innerHTML = previewTagMarkup(typeName, { activity: d.activity, device: d.device, mode: d.mode, game: hasGame ? d.game : null, title: game });
+    if (el) el.innerHTML = previewTagMarkup(typeName, { activity: d.activity, device: d.device, game: hasGame ? d.game : null, title: game });
   });
   ['pvArt', 'edArt'].forEach(id => {
     const im = $('#' + id);
@@ -493,9 +496,9 @@ function updatePreview() {
 $$('#page-studio input, #page-studio select').forEach(el => el.addEventListener('input', updatePreview));
 const deviceSelect = $('#device');
 if (deviceSelect) deviceSelect.addEventListener('input', () => {
-  CFG.mode = modeFromDevice(deviceSelect.value);
+  // Studio platform/device only changes the RPC activity platform, not the
+  // online-status profile mode managed on Live.
   CFG.device = deviceSelect.value;
-  syncPresenceControls(normalizeStatus(CFG.status), CFG.mode, statusControlled());
   updatePreview();
 });
 
@@ -512,30 +515,27 @@ async function applyLivePresence(patch) {
   const prev = {
     status: normalizeStatus(CFG.status),
     mode: effectiveMode(CFG),
-    device: $('#device')?.value || CFG.device || 'Desktop',
     statusOn: statusControlled()
   };
   const nextStatus = normalizeStatus(patch.status ?? prev.status);
   const nextMode = normalizeMode(patch.mode ?? prev.mode);
-  const nextDevice = patch.device || prev.device;
   const nextStatusOn = patch.statusOn !== undefined ? !!patch.statusOn : true;
-  CFG = { ...CFG, status: nextStatus, mode: nextMode, device: nextDevice, statusOn: nextStatusOn };
-  if ($('#device')) $('#device').value = nextDevice;
+  CFG = { ...CFG, status: nextStatus, mode: nextMode, statusOn: nextStatusOn };
   syncPresenceControls(nextStatus, nextMode, nextStatusOn);
   updatePreview();
   setPresenceControlsDisabled(true);
   try {
-    const j = await api('cfg', { status: nextStatus, mode: nextMode, device: nextDevice, statusOn: nextStatusOn });
+    // Profile status/mode only; Studio activity device/platform stays untouched.
+    const j = await api('cfg', { status: nextStatus, mode: nextMode, statusOn: nextStatusOn });
     let message;
     const modeLabel = MODE_LABELS[nextMode] || nextMode;
-    if (j.queued) message = nextStatusOn ? 'Perubahan status online & mode diantrikan ke worker' : 'Kontrol status online dimatikan (menunggu worker)';
-    else if (nextStatusOn) message = 'Status ' + (STATUS_LABELS[nextStatus] || nextStatus) + ' · mode ' + modeLabel + ' diterapkan';
+    if (j.queued) message = nextStatusOn ? 'Perubahan status online & mode profil diantrikan ke worker' : 'Kontrol status online dimatikan (menunggu worker)';
+    else if (nextStatusOn) message = 'Status ' + (STATUS_LABELS[nextStatus] || nextStatus) + ' · mode profil ' + modeLabel + ' diterapkan';
     else message = 'Kontrol status online dimatikan';
     toast(message);
     await refresh();
   } catch (e) {
-    CFG = { ...CFG, status: prev.status, mode: prev.mode, device: prev.device, statusOn: prev.statusOn };
-    if ($('#device')) $('#device').value = prev.device;
+    CFG = { ...CFG, status: prev.status, mode: prev.mode, statusOn: prev.statusOn };
     syncPresenceControls(prev.status, prev.mode, prev.statusOn);
     updatePreview();
     toast(e.message || 'Gagal memperbarui status online');
@@ -553,11 +553,8 @@ $$('[data-online-status]').forEach(btn => btn.addEventListener('click', () => {
 
 $$('[data-presence-mode]').forEach(btn => btn.addEventListener('click', () => {
   const mode = normalizeMode(btn.dataset.presenceMode);
-  const currentDevice = $('#device')?.value || CFG.device || 'Desktop';
-  let device = currentDevice;
-  if (modeFromDevice(currentDevice) !== mode) device = MODE_DEFAULT_DEVICE[mode];
-  if (mode === effectiveMode(CFG) && device === currentDevice && statusControlled()) return;
-  applyLivePresence({ mode, device, statusOn: true });
+  if (mode === effectiveMode(CFG) && statusControlled()) return;
+  applyLivePresence({ mode, statusOn: true });
 }));
 
 const statusToggle = $('#statusToggle');
@@ -620,11 +617,11 @@ async function refresh() {
     $('#presenceToggle').title = rpcOn ? 'Matikan RPC activity' : (pendingActivation ? 'Aktivasi RPC tertunda' : 'Aktifkan RPC activity');
     const modeLabelNow = MODE_LABELS[normalizeMode(effectiveMode(CFG))] || 'Desktop';
     if (rpcOn && statusOn) {
-      $('#presenceMessage').textContent = 'RPC activity aktif dan status online ' + statusLabel + ' · mode ' + modeLabelNow + ' diterapkan. Keduanya tetap berjalan walau kamu menutup website ini.';
+      $('#presenceMessage').textContent = 'RPC activity aktif dan status online ' + statusLabel + ' · mode profil ' + modeLabelNow + ' diterapkan. Keduanya tetap berjalan walau kamu menutup website ini.';
     } else if (rpcOn) {
       $('#presenceMessage').textContent = 'RPC activity aktif dengan status online bawaan. Kontrol status online terpisah dan sedang mati.';
     } else if (statusOn) {
-      $('#presenceMessage').textContent = 'Status online ' + statusLabel + ' · mode ' + modeLabelNow + ' aktif tanpa RPC activity. RPC bisa dinyalakan terpisah kapan saja.';
+      $('#presenceMessage').textContent = 'Status online ' + statusLabel + ' · mode profil ' + modeLabelNow + ' aktif tanpa RPC activity. RPC bisa dinyalakan terpisah kapan saja.';
     } else if (pendingActivation) {
       $('#presenceMessage').textContent = 'Aktivasi RPC menunggu. Pilih aktivitas lalu tekan Simpan & kirim.';
     } else {

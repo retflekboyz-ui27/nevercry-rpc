@@ -40,7 +40,7 @@ test('cleanCfg keeps empty party fields empty', () => {
   assert.equal(c.pmax, '');
 });
 
-test('cleanCfg validates online status and syncs mode with device', () => {
+test('cleanCfg validates online status and keeps profile mode independent from activity device', () => {
   assert.equal(cleanCfg({}).status, 'online');
   assert.equal(cleanCfg({}).mode, 'desktop');
   assert.equal(cleanCfg({}).statusOn, false);
@@ -53,14 +53,19 @@ test('cleanCfg validates online status and syncs mode with device', () => {
   assert.equal(cleanCfg({ statusOn: false }).statusOn, false);
   assert.equal(cleanCfg({ statusOn: 'yes' }).statusOn, false);
   assert.equal(cleanCfg({}, { ...DEFAULT_CFG, statusOn: true }).statusOn, true);
-  assert.equal(cleanCfg({ device: 'PlayStation 5' }).mode, 'console');
-  assert.equal(cleanCfg({ device: 'Android' }).mode, 'mobile');
-  assert.equal(cleanCfg({ device: 'iOS' }).mode, 'mobile');
-  assert.equal(cleanCfg({ device: 'Meta Quest' }).mode, 'vr');
-  assert.equal(cleanCfg({ mode: 'console', device: 'PlayStation 5' }).mode, 'console');
+  // Activity device never overwrites the profile mode.
+  assert.equal(cleanCfg({ device: 'PlayStation 5' }).mode, 'desktop');
+  assert.equal(cleanCfg({ device: 'Android' }).mode, 'desktop');
+  assert.equal(cleanCfg({ device: 'Meta Quest' }).mode, 'desktop');
+  const combo = cleanCfg({ mode: 'vr', device: 'PlayStation 5' });
+  assert.equal(combo.mode, 'vr');
+  assert.equal(combo.device, 'PlayStation 5');
   assert.equal(cleanCfg({ mode: 'console', device: 'Desktop' }).mode, 'console');
   assert.equal(cleanCfg({ mode: 'mobile', device: 'Desktop' }).mode, 'mobile');
-  assert.equal(cleanCfg({ mode: 'bogus', device: 'Xbox' }).mode, 'console');
+  assert.equal(cleanCfg({ mode: 'bogus', device: 'Xbox' }).mode, 'desktop');
+  // Saving activity fields preserves the stored profile mode.
+  assert.equal(cleanCfg({ device: 'Xbox' }, combo).mode, 'vr');
+  assert.equal(cleanCfg({ device: 'Xbox' }, combo).device, 'Xbox');
   const base = { ...DEFAULT_CFG, device: 'Xbox' };
   delete base.mode;
   delete base.status;
@@ -110,8 +115,8 @@ test('online status and RPC activity switches are independent', () => {
   assert.equal(effectiveGatewayStatus({ presence: true, statusOn: true, status: 'idle' }), 'idle');
 });
 
-test('identify properties map modes to Discord client status platform', () => {
-  const desktop = identifyProperties(cleanCfg({ mode: 'desktop', device: 'Desktop' }));
+test('identify properties map profile mode to Discord client status platform', () => {
+  const desktop = identifyProperties(cleanCfg({ mode: 'desktop', device: 'Meta Quest' }));
   assert.equal(desktop.browser, 'Discord Client');
   const android = identifyProperties(cleanCfg({ mode: 'mobile', device: 'Android' }));
   assert.equal(android.browser, 'Discord Android');
@@ -119,9 +124,10 @@ test('identify properties map modes to Discord client status platform', () => {
   const ios = identifyProperties(cleanCfg({ mode: 'mobile', device: 'iOS' }));
   assert.equal(ios.browser, 'Discord iOS');
   assert.equal(ios.os, 'iOS');
-  const vr = identifyProperties(cleanCfg({ mode: 'vr', device: 'Meta Quest' }));
+  const vr = identifyProperties(cleanCfg({ mode: 'vr', device: 'PlayStation 5' }));
   assert.equal(vr.browser, 'Discord VR');
-  const xbox = identifyProperties(cleanCfg({ mode: 'console', device: 'Xbox' }));
+  assert.equal(identifyProperties(cleanCfg({ mode: 'mobile', device: 'PlayStation 5' })).browser, 'Discord Android');
+  const xbox = identifyProperties(cleanCfg({ mode: 'console', device: 'Desktop' }));
   assert.equal(xbox.browser, 'Discord Embedded');
   assert.equal(xbox.os, 'Xbox');
   const ps = identifyProperties(cleanCfg({ mode: 'console', device: 'PlayStation 5' }));
@@ -130,7 +136,7 @@ test('identify properties map modes to Discord client status platform', () => {
   assert.notEqual(identifyKey(cleanCfg({ mode: 'desktop' })), identifyKey(cleanCfg({ mode: 'vr', device: 'Meta Quest' })));
 });
 
-test('gateway identifies with mode platform and reconnects when mode changes', async () => {
+test('gateway identifies with profile mode while activity device stays independent', async () => {
   const sockets = [];
   class FakeWS {
     constructor() {
@@ -157,13 +163,14 @@ test('gateway identifies with mode platform and reconnects when mode changes', a
   globalThis.WebSocket = FakeWS;
   try {
     const pm = new PresenceManager({ appId: '42', getToken: async () => 'tok', saveUser: async () => {}, autoReconnect: false });
-    const user = { id: 'u1', cfg: cleanCfg({ presence: true, statusOn: true, status: 'dnd', mode: 'desktop', device: 'Desktop' }) };
+    const user = { id: 'u1', cfg: cleanCfg({ presence: true, statusOn: true, status: 'dnd', mode: 'desktop', device: 'PlayStation 5' }) };
     await pm.push(user);
     assert.equal(sockets.length, 1);
     assert.equal(sockets[0].sent[0].op, 2);
     assert.equal(sockets[0].sent[0].d.properties.browser, 'Discord Client');
     assert.equal(sockets[0].sent[1].op, 3);
     assert.equal(sockets[0].sent[1].d.status, 'dnd');
+    assert.equal(sockets[0].sent[1].d.activities[0].platform, 'ps5');
     assert.ok(pm.matchesConfig('u1', user.cfg));
 
     // Status-only change keeps the same Gateway session.
@@ -172,9 +179,11 @@ test('gateway identifies with mode platform and reconnects when mode changes', a
     assert.equal(sockets.length, 1);
     assert.equal(sockets[0].sent.at(-1).op, 3);
     assert.equal(sockets[0].sent.at(-1).d.status, 'idle');
+    assert.equal(sockets[0].sent.at(-1).d.activities[0].platform, 'ps5');
 
-    // Mode change needs a new identify so Discord moves the session platform.
-    user.cfg = cleanCfg({ mode: 'vr', device: 'Meta Quest' }, user.cfg);
+    // Profile mode change needs a new identify, while the activity stays PS5.
+    user.cfg = cleanCfg({ mode: 'vr' }, user.cfg);
+    assert.equal(user.cfg.device, 'PlayStation 5');
     assert.equal(pm.matchesConfig('u1', user.cfg), false);
     await pm.push(user);
     assert.equal(sockets.length, 2);
@@ -183,7 +192,17 @@ test('gateway identifies with mode platform and reconnects when mode changes', a
     assert.equal(sockets[1].sent[0].d.properties.browser, 'Discord VR');
     assert.equal(sockets[1].sent[1].op, 3);
     assert.equal(sockets[1].sent[1].d.status, 'idle');
+    assert.equal(sockets[1].sent[1].d.activities[0].platform, 'ps5');
     assert.ok(pm.matchesConfig('u1', user.cfg));
+
+    // Changing the activity platform alone keeps the VR identify and updates op 3.
+    user.cfg = cleanCfg({ device: 'Xbox' }, user.cfg);
+    assert.equal(user.cfg.mode, 'vr');
+    assert.ok(pm.matchesConfig('u1', user.cfg));
+    await pm.push(user);
+    assert.equal(sockets.length, 2);
+    assert.equal(sockets[1].sent.at(-1).op, 3);
+    assert.equal(sockets[1].sent.at(-1).d.activities[0].platform, 'xbox');
     pm.shutdown();
   } finally {
     globalThis.WebSocket = prevWS;
@@ -296,11 +315,12 @@ test('buildActivity uses game name and icon', async () => {
   assert.equal(a.assets.large_image, 'mp:external/icon');
 });
 
-test('buildActivity maps device and mode to Discord platform', async () => {
+test('buildActivity maps activity device to Discord platform independently from profile mode', async () => {
   assert.equal(activityPlatform(cleanCfg({ device: 'PlayStation 5' })), 'ps5');
+  assert.equal(activityPlatform(cleanCfg({ mode: 'vr', device: 'PlayStation 5' })), 'ps5');
   assert.equal((await buildActivity(cleanCfg({ device: 'PlayStation 5' }), { appId: '42' })).platform, 'ps5');
   assert.equal((await buildActivity({ ...DEFAULT_CFG, device: 'Whatever' }, { appId: '42' })).platform, 'desktop');
-  const modes = {
+  const devices = {
     'Desktop': 'desktop',
     'Android': 'android',
     'Samsung': 'android',
@@ -311,23 +331,26 @@ test('buildActivity maps device and mode to Discord platform', async () => {
     'Meta Quest': 'meta_quest',
     'VR': 'meta_quest'
   };
-  for (const [device, platform] of Object.entries(modes)) {
+  for (const [device, platform] of Object.entries(devices)) {
     assert.equal((await buildActivity(cleanCfg({ device }), { appId: '42' })).platform, platform, device);
   }
-  assert.equal((await buildActivity(cleanCfg({ mode: 'desktop', device: 'Xbox' }), { appId: '42' })).platform, 'desktop');
-  assert.equal((await buildActivity(cleanCfg({ mode: 'mobile', device: 'Desktop' }), { appId: '42' })).platform, 'android');
+  // Profile mode does not override the activity device/platform.
+  assert.equal((await buildActivity(cleanCfg({ mode: 'desktop', device: 'Xbox' }), { appId: '42' })).platform, 'xbox');
+  assert.equal((await buildActivity(cleanCfg({ mode: 'mobile', device: 'Desktop' }), { appId: '42' })).platform, 'desktop');
   assert.equal((await buildActivity(cleanCfg({ mode: 'mobile', device: 'iOS' }), { appId: '42' })).platform, 'ios');
-  assert.equal((await buildActivity(cleanCfg({ mode: 'console', device: 'Desktop' }), { appId: '42' })).platform, 'xbox');
+  assert.equal((await buildActivity(cleanCfg({ mode: 'console', device: 'Desktop' }), { appId: '42' })).platform, 'desktop');
   assert.equal((await buildActivity(cleanCfg({ mode: 'console', device: 'PlayStation 5' }), { appId: '42' })).platform, 'ps5');
-  assert.equal((await buildActivity(cleanCfg({ mode: 'vr', device: 'Desktop' }), { appId: '42' })).platform, 'meta_quest');
+  assert.equal((await buildActivity(cleanCfg({ mode: 'vr', device: 'Desktop' }), { appId: '42' })).platform, 'desktop');
+  assert.equal((await buildActivity(cleanCfg({ mode: 'vr', device: 'PlayStation 5' }), { appId: '42' })).platform, 'ps5');
 });
 
 test('buildActivity sends provider names and Discord platform values for header icons', async () => {
-  assert.equal(canonicalProviderName('  ROBLOX '), 'Roblox');
+  assert.equal(canonicalProviderName('  ROBLOX '), 'ROBLOX');
+  assert.equal(canonicalProviderName('Roblox'), 'ROBLOX');
   assert.equal(canonicalProviderName('league of legends'), 'League of Legends');
   assert.equal(canonicalProviderName('Grand Theft Auto VI'), 'Grand Theft Auto VI');
-  const r = await buildActivity({ ...DEFAULT_CFG, game: { id: '1', name: 'ROBLOX' } }, { appId: '42' });
-  assert.equal(r.name, 'Roblox');
+  const r = await buildActivity({ ...DEFAULT_CFG, game: { id: '1', name: 'Roblox' } }, { appId: '42' });
+  assert.equal(r.name, 'ROBLOX');
   assert.equal(r.application_id, '42');
   const lol = await buildActivity({ ...DEFAULT_CFG, game: { id: '2', name: 'LEAGUE OF LEGENDS' } }, { appId: '42' });
   assert.equal(lol.name, 'League of Legends');
@@ -370,14 +393,14 @@ test('game catalogue falls back to cover art and enriches icons via public RPC',
   try {
     const games = createGames({ cacheFile, fetchImpl, now: () => 1000 });
     const results = await games.search('roblox');
-    assert.equal(results[0].name, 'Roblox');
+    assert.equal(results[0].name, 'ROBLOX');
     assert.equal(results[0].icon_url, 'https://cdn.discordapp.com/app-icons/363445589247131668/coverhash.png?size=128');
     const direct = await games.search('direct game');
     assert.equal(direct[0].icon_url, 'https://cdn.discordapp.com/app-icons/111111111111111111/directhash.png?size=128');
 
     const info = await games.info('363445589247131668');
     assert.deepEqual(info, {
-      id: '363445589247131668', name: 'Roblox',
+      id: '363445589247131668', name: 'ROBLOX',
       icon_url: 'https://cdn.discordapp.com/app-icons/363445589247131668/rpcicon.png?size=128',
       cover_url: 'https://cdn.discordapp.com/app-icons/363445589247131668/rpccover.png?size=128'
     });
@@ -397,7 +420,7 @@ test('game catalogue falls back to cover art and enriches icons via public RPC',
 
     const cached = createGames({ cacheFile, fetchImpl: async () => { throw new Error('network down'); } });
     const fromCache = await cached.info('363445589247131668');
-    assert.equal(fromCache.name, 'Roblox');
+    assert.equal(fromCache.name, 'ROBLOX');
     assert.equal(fromCache.icon_url, 'https://cdn.discordapp.com/app-icons/363445589247131668/coverhash.png?size=128');
     const cachedGta = await cached.info('1445160676522856458');
     assert.equal(cachedGta.name, 'Grand Theft Auto VI');
@@ -428,15 +451,18 @@ test('preview header renders platform, provider and game icons', () => {
   assert.match(render('Playing', { activity: 0, device: 'Xbox' }), /data-tag-icon="xbox"/);
   assert.match(render('Playing', { activity: 0, device: 'Meta Quest' }), /data-tag-icon="quest"/);
   assert.match(render('Playing', { activity: 0, device: 'VR' }), /data-tag-icon="quest"/);
-  assert.match(render('Playing', { activity: 0, device: 'Desktop', game: { id: '1', name: 'Roblox' }, title: 'Roblox' }), /data-tag-kind="provider" data-tag-icon="roblox"/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', game: { id: '1', name: 'ROBLOX' }, title: 'ROBLOX' }), /data-tag-kind="provider" data-tag-icon="roblox"/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', game: { id: '1', name: 'Roblox' }, title: 'ROBLOX' }), /data-tag-kind="provider" data-tag-icon="roblox"/);
   assert.match(render('Playing', { activity: 0, device: 'Desktop', game: { id: '2', name: 'League of Legends' }, title: 'League of Legends' }), /data-tag-kind="provider" data-tag-icon="league"/);
   assert.match(render('Playing', { activity: 0, device: 'Android', mode: 'mobile', title: 'Custom' }), /data-tag-icon="android"/);
   assert.match(render('Playing', { activity: 0, device: 'iOS', mode: 'mobile', title: 'Custom' }), /data-tag-icon="ios"/);
-  assert.match(render('Playing', { activity: 0, device: 'Desktop', mode: 'mobile', title: 'Custom' }), /data-tag-icon="android"/);
-  assert.match(render('Playing', { activity: 0, device: 'Desktop', mode: 'console', title: 'GTA VI' }), /data-tag-icon="xbox"/);
+  // Preview activity icons follow the Studio device, not the profile mode.
+  assert.match(render('Playing', { activity: 0, device: 'PlayStation 5', mode: 'vr', title: 'GTA VI' }), /data-tag-icon="playstation"/);
   assert.match(render('Playing', { activity: 0, device: 'PlayStation 4', mode: 'console', title: 'GTA VI' }), /data-tag-icon="playstation"/);
-  assert.match(render('Playing', { activity: 0, device: 'Desktop', mode: 'vr', title: 'Custom' }), /data-tag-icon="quest"/);
-  assert.match(render('Playing', { activity: 0, device: 'Android', mode: 'desktop', title: 'Custom' }), /class="previewtag-icon" hidden/);
+  assert.match(render('Playing', { activity: 0, device: 'Android', mode: 'desktop', title: 'Custom' }), /data-tag-icon="android"/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', mode: 'mobile', title: 'Custom' }), /class="previewtag-icon" hidden/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', mode: 'console', title: 'GTA VI' }), /class="previewtag-icon" hidden/);
+  assert.match(render('Playing', { activity: 0, device: 'Desktop', mode: 'vr', title: 'Custom' }), /class="previewtag-icon" hidden/);
 
   const gtaArt = 'https://cdn.example/gta.png?a=1&b=%22x';
   const game = render('Playing', { activity: 0, device: 'Desktop', game: { id: '3', name: 'Grand Theft Auto VI', icon: gtaArt }, title: 'Grand Theft Auto VI' });
