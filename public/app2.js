@@ -162,7 +162,7 @@ function presetPreviewMarkup(c) {
     ? '<span class="previewtimer" aria-label="' + esc(timing.label || timing.text) + '">' + TIMER_ICON_SVG + '<span>' + esc(timing.text) + '</span></span>'
     : '';
   return '<div class="preview preset-preview">'
-    + '<div class="previewtop"><div class="previewtag">' + previewTagMarkup(typeName, { activity: c.activity, device: c.device, game, title }) + '</div></div>'
+    + '<div class="previewtop"><div class="previewtag">' + previewTagMarkup(typeName, { activity: c.activity, device: c.device, mode: c.mode, game, title }) + '</div></div>'
     + '<div class="previewbody"><div class="art">'
     + (art ? '<img class="gameart" src="' + esc(art) + '" alt="' + esc(title) + '" loading="lazy">' : '')
     + (smallArt ? '<img class="smallart" src="' + esc(smallArt) + '" alt="" loading="lazy">' : '')

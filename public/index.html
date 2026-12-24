@@ -216,7 +216,28 @@
     </div>
   </section>
 
-  <div class="dc" id="livePreviewCard" aria-label="Discord profile preview">
+  <section class="presence-panel" id="presencePanel" aria-label="Status online dan mode">
+    <div class="presence-row">
+      <div class="presence-row-label" id="statusRowLabel">Status online</div>
+      <div class="segmented" id="statusControls" role="group" aria-labelledby="statusRowLabel">
+        <button class="segbtn" type="button" data-online-status="online" aria-pressed="true"><span class="segicon st-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></svg></span><span>Online</span></button>
+        <button class="segbtn" type="button" data-online-status="idle" aria-pressed="false"><span class="segicon st-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 4.2a8 8 0 1 0 4.3 11.6A6.8 6.8 0 0 1 15.5 4.2Z"/></svg></span><span>Idle</span></button>
+        <button class="segbtn" type="button" data-online-status="dnd" aria-pressed="false"><span class="segicon st-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 12h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span>DND</span></button>
+        <button class="segbtn" type="button" data-online-status="offline" aria-pressed="false"><span class="segicon st-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><span>Offline</span></button>
+      </div>
+    </div>
+    <div class="presence-row">
+      <div class="presence-row-label" id="modeRowLabel">Mode</div>
+      <div class="segmented" id="modeControls" role="group" aria-labelledby="modeRowLabel">
+        <button class="segbtn" type="button" data-presence-mode="mobile" aria-pressed="false"><span class="segicon mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>On Mobile</span></button>
+        <button class="segbtn" type="button" data-presence-mode="desktop" aria-pressed="true"><span class="segicon mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 20h7M12 16.5V20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>Desktop</span></button>
+        <button class="segbtn" type="button" data-presence-mode="console" aria-pressed="false"><span class="segicon mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 3.9 3.1l.7 3.2a2.4 2.4 0 0 1-4.1 2.1L16 15H8l-1.5 1.4a2.4 2.4 0 0 1-4.1-2.1l.7-3.2A4 4 0 0 1 7 8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 10.5v3M6.5 12h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.4" cy="11.1" r=".9" fill="currentColor"/><circle cx="17.4" cy="13.2" r=".9" fill="currentColor"/></svg></span><span>Console</span></button>
+        <button class="segbtn" type="button" data-presence-mode="vr" aria-pressed="false"><span class="segicon mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h16a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2h-4.2l-1.5-2.2H9.7l-1.5 2.2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.2" cy="12.2" r="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="15.8" cy="12.2" r="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span>VR</span></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="dc" id="livePreviewCard" data-status="offline" aria-label="Discord profile preview">
     <div class="banner"></div>
     <div class="who">
       <div class="pfp">
@@ -227,7 +248,7 @@
         <h3 id="pvUser">Discord User</h3>
         <p>Nevercry Studio · Discord</p>
       </div>
-      <span class="pill card-pill"><i class="statusdot" id="previewDot"></i><span id="previewState">Offline</span></span>
+      <span class="pill card-pill" id="previewPill" data-status="offline"><i class="statusdot" id="previewDot"></i><span id="previewState">Offline</span></span>
     </div>
     <div class="preview-empty" id="livePreviewEmpty"><b>Belum ada aktivitas</b>Atur aktivitas di Studio, lalu tekan Simpan &amp; kirim.</div>
     <div class="preview" id="livePreview">
@@ -281,7 +302,7 @@
     </div>
   </div>
 
-  <div class="dc" aria-label="Preview profil Discord">
+  <div class="dc" id="studioPreviewCard" data-status="online" aria-label="Preview profil Discord">
     <div class="banner"></div>
     <div class="who">
       <div class="pfp">

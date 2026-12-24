@@ -130,7 +130,7 @@ Without client credentials the site still starts, but login is disabled (redirec
 
 - **Auth**: Discord OAuth2 (`identify sdk.social_layer_presence guilds.members.read`), HttpOnly session cookie `nc_sid`. Any Discord account can log in, but the dashboard stays locked on the Live page until verification passes. Sessions and OAuth states are stored server-side in the store (Redis or JSON file).
 - **Verification gate**: the Live page shows the server invite, verification channel, required role and a "Cek verifikasi" button. The backend reads `GET /users/@me/guilds/{guildId}/member` with the user's OAuth token and requires role `DISCORD_VERIFY_ROLE_ID`. `/api/me` and `/api/verify` stay available; every other API route (presence, config, presets, automation, media uploads, game search) returns `403 verification_required` until verified. The worker also checks the role and stops presence if an account is not verified. Users with an older session token (missing `guilds.members.read`) are prompted to reconnect Discord once; after the role is removed, access closes again within the cache window.
-- **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token.
+- **Presence**: the worker opens a WebSocket to the Discord Gateway (`wss://gateway.discord.gg/?v=9&encoding=json`) and sends opcode 3 presence updates with the OAuth bearer token. The update uses the saved online status (`online`, `idle`, `dnd`, or `offline`, sent to Discord as `invisible`) and activity platform.
 - **Images**: public `https` URLs are registered with `POST /applications/{id}/external-assets` and sent as `mp:external/...` assets. Studio uploads are compressed client-side, stored via the store (`data/media/` or Redis), and exposed as public `/media/<id>` URLs so Discord can fetch them.
 - **Game art**: `GET /api/games` uses Discord's detectable catalogue with `cover_image_hash` fallback; `GET /api/gameinfo` enriches the selected game through the public `GET /applications/{id}/rpc` endpoint so the square icon and canonical name still load when detectable omits `icon_hash`. Results are cached (catalogue 7 days, RPC 6 hours; `refresh=1` bypasses the RPC cache only).
 - **Header icons**: the activity payload canonicalises provider names (`Roblox`, `League of Legends`) and sends Discord's platform values (`desktop`, `ps5`, `ps4`, `xbox`, `meta_quest`, `android`, `ios`).
@@ -144,6 +144,15 @@ Without client credentials the site still starts, but login is disabled (redirec
 - PlayStation 5/4, Xbox, Meta Quest/VR memakai ikon platform. Roblox dan League of Legends memakai ikon provider resmi. Game lain memakai artwork game sebagai ikon; aktivitas custom di Android/iOS memakai ikon perangkat.
 - Di Discord asli, ikon di samping `Playing` dirender oleh klien Discord hanya untuk platform Xbox, PlayStation, Meta Quest dan nama provider `Roblox` / `League of Legends` (nama dikirim otomatis dalam bentuk kanonik oleh backend). Game lain tetap menampilkan artwork di badan activity, bukan ikon di header.
 - Kalau ikon game lama belum muncul di kartu preset, buka Studio → pilih game / tekan **Refresh art** → **Save & Push RPC** agar URL ikon baru tersimpan.
+
+## Status online & mode
+
+- Di tab **Live** ada dua baris tombol horizontal: **Status online** (`Online`, `Idle`, `DND`, `Offline`) dan **Mode** (`On Mobile`, `Desktop`, `Console`, `VR`).
+- Perubahan langsung disimpan ke config. Kalau RPC sedang aktif, backend juga di-push ulang sehingga status Gateway dan platform activity ikut berubah tanpa perlu membuka Studio. Kalau RPC belum aktif, pilihan disimpan untuk pemakaian berikutnya.
+- `Online` / `Idle` / `DND` dikirim sebagai status Gateway `online` / `idle` / `dnd`. `Offline` disimpan sebagai `offline` dan dikirim ke Discord sebagai `invisible` (tetap terhubung, tampil offline di Discord).
+- Mode memetakan platform Discord: `On Mobile` → `android` (atau `ios` jika device iOS), `Desktop` → `desktop`, `Console` → `xbox` (atau `ps5`/`ps4` jika device PlayStation), `VR` → `meta_quest`. Pemilihan device detail di Studio tetap tersedia dan otomatis menyinkronkan mode.
+- Preset/automation tidak mengubah status online yang sedang dipakai saat dimuat atau dirotasi; status online tetap setelan global Live.
+- Catatan Discord: status `invisible` membuat activity tidak terlihat publik, dan ikon platform di samping `Playing` tetap mengikuti aturan klien Discord (lihat bagian di atas).
 
 ## Notes
 

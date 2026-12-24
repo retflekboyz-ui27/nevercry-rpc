@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { getConfig, loadEnvFile } from './lib/config.js';
 import { storeFromEnv, FileStore } from './lib/store.js';
 import { PresenceManager } from './lib/gateway.js';
-import { cleanCfg } from './lib/presence.js';
+import { cleanCfg, normalizeOnlineStatus } from './lib/presence.js';
 import { ensureAccessToken } from './lib/oauth.js';
 import { createVerifier } from './lib/verify.js';
 
@@ -122,6 +122,7 @@ export function createWorker({ store, config, log = (...a) => console.log(new Da
           });
           merged.cards = Array.isArray(c.cards) ? c.cards : [];
           merged.autoCards = auto;
+          merged.status = normalizeOnlineStatus(c.status);
           merged.rotOn = c.rotOn;
           merged.rotSec = c.rotSec;
           merged.sleepHours = c.sleepHours;

@@ -13,6 +13,10 @@
   --hover: #e9e9e9;
   --danger: #b42318;
   --ok: #23a55a;
+  --st-online: #23a55a;
+  --st-idle: #f0b232;
+  --st-dnd: #f23f43;
+  --st-offline: #80848e;
   --r: 16px;
 
   /* Discord profile card palette (intentionally fixed, follows Discord) */
@@ -1260,6 +1264,88 @@ img {
   font-size: 12px;
 }
 
+/* ---------- Online status / mode controls ---------- */
+
+.presence-panel {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.presence-row { min-width: 0; }
+
+.presence-row-label {
+  margin: 0 2px 7px;
+  color: var(--mute);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.segbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 5px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.segbtn:hover { background: var(--hover); color: var(--ink); }
+.segbtn:disabled { opacity: .55; cursor: wait; }
+
+.segbtn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.segicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.segicon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.st-ico { color: currentColor; }
+.segbtn[data-online-status="online"] .st-ico { color: var(--st-online); }
+.segbtn[data-online-status="idle"] .st-ico { color: var(--st-idle); }
+.segbtn[data-online-status="dnd"] .st-ico { color: var(--st-dnd); }
+.segbtn[data-online-status="offline"] .st-ico { color: var(--st-offline); }
+
 /* ---------- Discord profile card ---------- */
 
 .dc {
@@ -1313,8 +1399,13 @@ img {
   height: 22px;
   border: 5px solid var(--dc-bg);
   border-radius: 50%;
-  background: var(--dc-green);
+  background: var(--st-online);
 }
+
+.dc[data-status="online"] .pfp i { background: var(--st-online); }
+.dc[data-status="idle"] .pfp i { background: var(--st-idle); }
+.dc[data-status="dnd"] .pfp i { background: var(--st-dnd); }
+.dc[data-status="offline"] .pfp i { background: var(--st-offline); }
 
 .who-info {
   flex: 1;
@@ -1348,6 +1439,10 @@ img {
 
 .card-pill .statusdot { background: var(--dc-mute); }
 .card-pill .statusdot.on { background: var(--dc-green); }
+.card-pill[data-status="online"] .statusdot { background: var(--st-online); }
+.card-pill[data-status="idle"] .statusdot { background: var(--st-idle); }
+.card-pill[data-status="dnd"] .statusdot { background: var(--st-dnd); }
+.card-pill[data-status="offline"] .statusdot { background: var(--st-offline); }
 
 .preview {
   position: relative;
@@ -2500,6 +2595,9 @@ dd.ok::before {
   .verify-title { font-size: 24px; }
   .verify-actions { display: grid; grid-template-columns: 1fr; }
   .verify-actions .btn { width: 100%; min-width: 0; }
+  .presence-panel { padding: 12px; }
+  .segbtn { gap: 4px; padding: 8px 3px; font-size: 11px; }
+  .segicon { width: 14px; height: 14px; }
   .studio-actions { left: 10px; right: 10px; }
   .studio-actions .btn { padding: 11px 7px; font-size: 11px; }
   .mobilebar { max-width: 380px; }
@@ -2532,6 +2630,7 @@ dd.ok::before {
   .userchip { max-width: 132px; }
   .userchip strong { max-width: 68px; }
   .studio-actions .btn { font-size: 10px; padding: 11px 5px; }
+  .segbtn { flex-direction: column; gap: 3px; min-height: 52px; padding: 6px 2px; font-size: 10.5px; }
 }
 
 /* ============================================================

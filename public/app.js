@@ -145,6 +145,48 @@ function setSwitch(el, on) {
 function switchVal(el) { return el.dataset.on === '1'; }
 
 const TYPE_NAMES = { 0: 'Playing', 1: 'Streaming', 2: 'Listening to', 3: 'Watching', 5: 'Competing in' };
+const ONLINE_STATUSES = ['online', 'idle', 'dnd', 'offline'];
+const PRESENCE_MODES = ['mobile', 'desktop', 'console', 'vr'];
+const STATUS_LABELS = { online: 'Online', idle: 'Idle', dnd: 'DND', offline: 'Offline' };
+const MODE_DEFAULT_DEVICE = { mobile: 'Android', desktop: 'Desktop', console: 'Xbox', vr: 'Meta Quest' };
+const MODE_BY_DEVICE = {
+  Desktop: 'desktop',
+  Android: 'mobile', Samsung: 'mobile', iOS: 'mobile',
+  Xbox: 'console', 'PlayStation 5': 'console', 'PlayStation 4': 'console',
+  'Meta Quest': 'vr', VR: 'vr'
+};
+const normalizeStatus = v => (ONLINE_STATUSES.includes(v) ? v : 'online');
+const normalizeMode = v => (PRESENCE_MODES.includes(v) ? v : 'desktop');
+const modeFromDevice = device => MODE_BY_DEVICE[device] || 'desktop';
+const currentStatus = () => normalizeStatus(CFG && CFG.status);
+function effectiveMode(obj) {
+  if (obj && typeof obj === 'object') {
+    if (PRESENCE_MODES.includes(obj.mode)) return obj.mode;
+    return modeFromDevice(obj.device || 'Desktop');
+  }
+  if (PRESENCE_MODES.includes(obj)) return obj;
+  return modeFromDevice(typeof obj === 'string' ? obj : (CFG && CFG.device) || 'Desktop');
+}
+
+function syncPresenceControls(status = currentStatus(), mode = effectiveMode(CFG)) {
+  const s = normalizeStatus(status);
+  const m = normalizeMode(mode);
+  $$('[data-online-status]').forEach(b => b.setAttribute('aria-pressed', b.dataset.onlineStatus === s ? 'true' : 'false'));
+  $$('[data-presence-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.presenceMode === m ? 'true' : 'false'));
+}
+
+function applyLiveStatusUi(active, status = currentStatus()) {
+  const st = active ? normalizeStatus(status) : 'offline';
+  const label = active ? STATUS_LABELS[st] : 'Offline';
+  const card = $('#livePreviewCard');
+  if (card) card.dataset.status = st;
+  const pill = $('#previewPill');
+  if (pill) pill.dataset.status = st;
+  const state = $('#previewState');
+  if (state) state.textContent = label;
+  const headStatus = $('#statStatus');
+  if (headStatus) headStatus.textContent = label;
+}
 
 const TAG_SVG = d => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + d + '"/></svg>';
 const TAG_ICONS = {
@@ -188,7 +230,10 @@ const PROVIDER_TAGS = { roblox: 'roblox', 'league of legends': 'league' };
 function tagIconInfo(d) {
   if (Number(d?.activity) !== 0) return null;
   const device = String(d?.device || 'Desktop');
-  const fixed = CONSOLE_TAGS[device];
+  const mode = effectiveMode({ mode: d?.mode, device });
+  let fixed = null;
+  if (mode === 'console') fixed = CONSOLE_TAGS[device] || 'xbox';
+  else if (mode === 'vr') fixed = 'quest';
   if (fixed) return { kind: 'platform', key: fixed, ...TAG_ICONS[fixed] };
   const title = String(d?.title || d?.game?.name || '').trim().toLowerCase();
   const provider = PROVIDER_TAGS[title];
@@ -197,8 +242,10 @@ function tagIconInfo(d) {
     const src = artForGame(d.game);
     if (src) return { kind: 'game', key: 'game', label: d.game.name + ' icon', src };
   }
-  const mobile = MOBILE_TAGS[device];
-  if (mobile) return { kind: 'platform', key: mobile, ...TAG_ICONS[mobile] };
+  if (mode === 'mobile') {
+    const mobile = (MOBILE_TAGS[device] && device !== 'Samsung') ? MOBILE_TAGS[device] : 'android';
+    return { kind: 'platform', key: mobile, ...TAG_ICONS[mobile] };
+  }
   return null;
 }
 
@@ -322,6 +369,11 @@ function cfgToForm() {
   ['activity', 'device', 'name', 'details', 'state', 'link', 'large', 'small', 'pcur', 'pmax', 'b1l', 'b1u', 'b2l', 'b2u', 'timing', 'tsAgo', 'tsLen'].forEach(k => {
     if ($('#' + k)) $('#' + k).value = c[k] ?? ({ activity: 0, device: 'Desktop', timing: 'elapsed', tsAgo: 0, tsLen: 0 }[k] ?? '');
   });
+  const device = $('#device')?.value || c.device || 'Desktop';
+  CFG.mode = modeFromDevice(device);
+  CFG.status = normalizeStatus(c.status);
+  CFG.device = device;
+  syncPresenceControls(CFG.status, CFG.mode);
   GAME = c.game || null;
   if (GAME) GAME.icon = artForGame(GAME);
   $('#selectedGame').textContent = GAME ? 'Selected: ' + GAME.name : 'No game selected — custom activity will be used.';
@@ -339,13 +391,17 @@ function formData() {
   if (Number.isNaN(o.activity) || ![0, 1, 2, 3, 5].includes(o.activity)) o.activity = 0;
   o.tsAgo = Math.max(0, Math.min(10080, +o.tsAgo || 0));
   o.tsLen = Math.max(0, Math.min(10080, +o.tsLen || 0));
+  o.mode = modeFromDevice(o.device);
+  o.status = currentStatus();
   o.game = GAME ? { id: GAME.id, name: GAME.name, icon: (typeof GAME.icon === 'string' && isImageSrc(GAME.icon)) ? GAME.icon : undefined } : null;
   return o;
 }
 
 function formDataSafe() {
+  const device = $('#device')?.value || 'Desktop';
   return {
-    game: GAME, activity: +($('#activity')?.value || 0), device: $('#device')?.value || 'Desktop',
+    game: GAME, activity: +($('#activity')?.value || 0), device, mode: modeFromDevice(device),
+    status: currentStatus(),
     name: $('#name')?.value || '', details: $('#details')?.value || '', state: $('#state')?.value || '',
     large: $('#large')?.value || '', small: $('#small')?.value || '', b1l: $('#b1l')?.value || '', b1u: $('#b1u')?.value || '',
     b2l: $('#b2l')?.value || '', b2u: $('#b2u')?.value || '',
@@ -379,7 +435,7 @@ function updatePreview() {
   });
   ['pvType', 'edType'].forEach(id => {
     const el = $('#' + id);
-    if (el) el.innerHTML = previewTagMarkup(typeName, { activity: d.activity, device: d.device, game: hasGame ? d.game : null, title: game });
+    if (el) el.innerHTML = previewTagMarkup(typeName, { activity: d.activity, device: d.device, mode: d.mode, game: hasGame ? d.game : null, title: game });
   });
   ['pvArt', 'edArt'].forEach(id => {
     const im = $('#' + id);
@@ -411,11 +467,78 @@ function updatePreview() {
   applyPreviewTiming('pv', d);
   applyPreviewTiming('ed', d);
   ['pvUser', 'edUser'].forEach(id => { const el = $('#' + id); if (el) el.textContent = ME?.user?.name || 'Discord User'; });
+  const studioCard = $('#studioPreviewCard');
+  if (studioCard) studioCard.dataset.status = normalizeStatus(d.status);
+  applyLiveStatusUi(!!(ME && ME.active), d.status);
   const stat = $('#statGame');
   if (stat) stat.textContent = hasActivity ? game : 'Nothing yet';
 }
 
 $$('#page-studio input, #page-studio select').forEach(el => el.addEventListener('input', updatePreview));
+const deviceSelect = $('#device');
+if (deviceSelect) deviceSelect.addEventListener('input', () => {
+  CFG.mode = modeFromDevice(deviceSelect.value);
+  CFG.device = deviceSelect.value;
+  syncPresenceControls(normalizeStatus(CFG.status), CFG.mode);
+  updatePreview();
+});
+
+let livePresenceBusy = false;
+function setPresenceControlsDisabled(disabled) {
+  $$('[data-online-status], [data-presence-mode]').forEach(b => { b.disabled = disabled; });
+}
+
+async function applyLivePresence(patch) {
+  if (livePresenceBusy) return;
+  livePresenceBusy = true;
+  const prev = {
+    status: normalizeStatus(CFG.status),
+    mode: effectiveMode(CFG),
+    device: $('#device')?.value || CFG.device || 'Desktop'
+  };
+  const nextStatus = normalizeStatus(patch.status ?? prev.status);
+  const nextMode = normalizeMode(patch.mode ?? prev.mode);
+  const nextDevice = patch.device || prev.device;
+  CFG = { ...CFG, status: nextStatus, mode: nextMode, device: nextDevice };
+  if ($('#device')) $('#device').value = nextDevice;
+  syncPresenceControls(nextStatus, nextMode);
+  updatePreview();
+  setPresenceControlsDisabled(true);
+  try {
+    await api('cfg', { status: nextStatus, mode: nextMode, device: nextDevice });
+    let message = 'Status online disimpan — aktifkan RPC untuk menerapkan';
+    if (ME?.active) {
+      const j = await api('push', {});
+      message = j.queued ? 'Perubahan status diantrikan ke worker' : 'Status online diperbarui di Discord';
+    }
+    toast(message);
+    await refresh();
+  } catch (e) {
+    CFG = { ...CFG, status: prev.status, mode: prev.mode, device: prev.device };
+    if ($('#device')) $('#device').value = prev.device;
+    syncPresenceControls(prev.status, prev.mode);
+    updatePreview();
+    toast(e.message || 'Gagal memperbarui status online');
+  } finally {
+    livePresenceBusy = false;
+    setPresenceControlsDisabled(false);
+  }
+}
+
+$$('[data-online-status]').forEach(btn => btn.addEventListener('click', () => {
+  const status = normalizeStatus(btn.dataset.onlineStatus);
+  if (status === normalizeStatus(CFG.status)) return;
+  applyLivePresence({ status });
+}));
+
+$$('[data-presence-mode]').forEach(btn => btn.addEventListener('click', () => {
+  const mode = normalizeMode(btn.dataset.presenceMode);
+  const currentDevice = $('#device')?.value || CFG.device || 'Desktop';
+  let device = currentDevice;
+  if (modeFromDevice(currentDevice) !== mode) device = MODE_DEFAULT_DEVICE[mode];
+  if (mode === effectiveMode(CFG) && device === currentDevice) return;
+  applyLivePresence({ mode, device });
+}));
 
 async function saveCfg(extra = {}) {
   const data = { ...formData(), ...extra };
@@ -453,12 +576,9 @@ async function refresh() {
     $('#accountState').textContent = ME.user.name + ' · authenticated';
     $('#headStatus').textContent = ME.active ? 'Presence active' : 'Connected';
     $('#headDot').classList.toggle('on', !!ME.active);
-    $('#statStatus').textContent = ME.active ? 'Live' : 'Offline';
-    $('#statGame').textContent = CFG.game?.name || CFG.name || 'Nothing yet';
     $('#statTransport').textContent = ME.transport ? ME.transport + (ME.lastOk ? ' · updated ' + ago(ME.lastOk) : '') : '—';
     $('#statCards').textContent = (CFG.cards || []).length;
-    $('#previewState').textContent = ME.active ? 'Live' : 'Offline';
-    $('#previewDot').classList.toggle('on', !!ME.active);
+    syncPresenceControls(normalizeStatus(CFG.status), modeFromDevice($('#device')?.value || CFG.device || 'Desktop'));
     $('#engineState').textContent = ME.active ? (ME.transport || 'Running') : 'No active presence';
     $('#engineDot').classList.toggle('on', !!ME.active);
     setSwitch($('#presenceToggle'), !!ME.active || pendingActivation);
