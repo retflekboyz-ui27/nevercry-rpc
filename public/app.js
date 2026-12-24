@@ -394,10 +394,11 @@ function cfgToForm() {
   CFG.device = device;
   syncPresenceControls(CFG.status, CFG.mode, CFG.statusOn);
   GAME = c.game || null;
-  if (GAME) {
-    GAME.name = normalizeGameName(GAME.name);
-    GAME.icon = artForGame(GAME);
-  }
+if (GAME) {
+  const name = String(normalizeGameName(GAME.name) || '').trim();
+  GAME.name = /^roblox$/i.test(name) ? 'ROBLOX' : name;
+  GAME.icon = artForGame(GAME);
+}
   $('#selectedGame').textContent = GAME ? 'Selected: ' + GAME.name : 'No game selected — custom activity will be used.';
   if (!formInitialized) $('#gameSearch').value = GAME ? GAME.name : '';
   setSwitch($('#rotSwitch'), !!c.rotOn);
