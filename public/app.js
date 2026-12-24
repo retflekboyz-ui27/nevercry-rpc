@@ -410,7 +410,6 @@ function formData() {
   if (Number.isNaN(o.activity) || ![0, 1, 2, 3, 5].includes(o.activity)) o.activity = 0;
   o.tsAgo = Math.max(0, Math.min(10080, +o.tsAgo || 0));
   o.tsLen = Math.max(0, Math.min(10080, +o.tsLen || 0));
-  o.mode = effectiveMode(CFG);
   o.status = currentStatus();
   o.game = GAME ? { id: GAME.id, name: GAME.name, icon: (typeof GAME.icon === 'string' && isImageSrc(GAME.icon)) ? GAME.icon : undefined } : null;
   return o;
